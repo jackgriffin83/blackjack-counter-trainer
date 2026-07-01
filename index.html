@@ -558,6 +558,7 @@
         <div class="s"><div class="k">EV lost to misplays</div><div class="v" id="pDLost" style="font-size:18px">—</div></div>
         <div class="s"><div class="k">Luck (variance)</div><div class="v" id="pDLuck" style="font-size:18px">—</div></div>
         <div class="s"><div class="k">Decisions correct</div><div class="v" id="pDDec" style="font-size:16px">—</div></div>
+        <div class="s"><div class="k">Clean hands</div><div class="v" id="pDClean" style="font-size:16px">—</div></div>
       </div>
       <div class="note" id="pVerdict">Play some hands to see the breakdown.</div>
       <h3 style="color:var(--gold)">Actual bankroll vs. EV of perfect play</h3>
@@ -1396,7 +1397,7 @@ function basicStrategy(c1,c2,up){
 
   function newSession(){
     buildShoe();
-    S={bank:+$('pBank').value, start:+$('pBank').value, expected:0, evLost:0, hands:0, decisions:0, correct:0, hist:[]};
+    S={bank:+$('pBank').value, start:+$('pBank').value, expected:0, evLost:0, hands:0, decisions:0, correct:0, decidedRounds:0, cleanRounds:0, hist:[]};
     R=null;
     $('pTableBox').style.display='block'; $('pDashBox').style.display='block';
     $('pDealer').innerHTML=''; $('pPlayer').innerHTML='';
@@ -1437,8 +1438,8 @@ function basicStrategy(c1,c2,up){
     if(pos>=cut){ buildShoe(); $('pMessage').className='feedback'; }
     // deal
     const p1=dealVisible(), up=dealVisible(), p2=dealVisible(), hole=dealHidden();
-    R={ bet, hands:[{cards:[p1,p2],bet,wager:bet,done:false,doubled:false,splitAce:false,surrendered:false,firstAction:true}],
-        hi:0, up, upVal:valOf(up), hole, over:false, roundExp:0, roundReg:0, hasSplit:false };
+    R={ bet, hands:[{cards:[p1,p2],bet,wager:bet,done:false,doubled:false,splitAce:false,surrendered:false,firstAction:true,misplayed:false}],
+        hi:0, up, upVal:valOf(up), hole, over:false, roundExp:0, roundReg:0, hasSplit:false, misplayed:false, anyDecision:false };
     $('pBetRow').style.display='none';
     // pre-round EV (perfect play), conditioned on dealer BJ chance
     const ev=makeEV(comp); const total=comp.reduce((a,b)=>a+(b||0),0);
@@ -1479,6 +1480,7 @@ function basicStrategy(c1,c2,up){
     if(isPairCards(cards)&&cards.length===2)return 'Pair of '+(valOf(cards[0])===10?'tens':cards[0]+'s')+' ('+total+')';
     return (soft?'Soft ':'')+total;
   }
+  const playerValLabel=cards=>{ const v=handValue(cards); return v.bust?('BUST ('+v.total+')'):describe(cards); };
 
   /* ---- actions ---- */
   function legalOpts(h){
@@ -1511,11 +1513,20 @@ function basicStrategy(c1,c2,up){
     // ties and infinite-deck approximation noise so textbook plays are never dinged
     const optimal = evDiff < 0.008;
     const reg = optimal?0:evDiff*R.bet;
-    S.decisions++; R.roundReg+=reg;
+    const priorMisplay = h.misplayed;                 // was this hand already off the rails?
+    S.decisions++; R.roundReg+=reg; R.anyDecision=true;
     if(optimal)S.correct++;
-    $('pAdvice').innerHTML = optimal
-      ? `<span class="ok">✓ ${action} — best play${$('pShowCount').checked?' (count-adjusted)':''}.</span>`
-      : `<span class="err">△ ${action} costs ≈${money(reg)} EV — best was <strong>${bestAct}</strong>.</span>`;
+    if(!optimal){ h.misplayed=true; R.misplayed=true; }
+    let msg;
+    if(!optimal){
+      msg=`<span class="err">△ ${action} costs ≈${money(reg)} EV — best was <strong>${bestAct}</strong>.</span>`;
+    } else if(priorMisplay){
+      // locally correct, but you only reached this spot because of an earlier mistake
+      msg=`<span style="color:var(--warn)">✓ ${action} is best for what's in front of you — but this hand was already compromised by the earlier misplay. Locally right; the EV leaked upstream.</span>`;
+    } else {
+      msg=`<span class="ok">✓ ${action} — best play${$('pShowCount').checked?' (count-adjusted)':''}.</span>`;
+    }
+    $('pAdvice').innerHTML=msg;
     applyAction(action);
   }
   function applyAction(action){
@@ -1525,19 +1536,21 @@ function basicStrategy(c1,c2,up){
     else if(action==='Surrender'){ h.surrendered=true; h.done=true; advance(); }
     else if(action==='Hit'){
       h.cards.push(dealVisible()); updateReadouts();
+      renderPlayerHands(); $('pPlayerVal').textContent=playerValLabel(h.cards);
       if(handValue(h.cards).bust){ h.bust=true; h.done=true; advance(); }
-      else { renderPlayerHands(); $('pPlayerVal').textContent=describe(h.cards); showActions(); }
+      else { showActions(); }
     }
     else if(action==='Double'){
       h.cards.push(dealVisible()); h.wager=2*h.bet; h.doubled=true; h.done=true;
       if(handValue(h.cards).bust)h.bust=true;
+      renderPlayerHands(); $('pPlayerVal').textContent=playerValLabel(h.cards);
       updateReadouts(); advance();
     }
     else if(action==='Split'){
       R.hasSplit=true;
       const [a,b]=h.cards; const ace=valOf(a)===11;
-      const h1={cards:[a,dealVisible()],bet:R.bet,wager:R.bet,done:false,doubled:false,splitAce:ace,surrendered:false,firstAction:true};
-      const h2={cards:[b,dealVisible()],bet:R.bet,wager:R.bet,done:false,doubled:false,splitAce:ace,surrendered:false,firstAction:true};
+      const h1={cards:[a,dealVisible()],bet:R.bet,wager:R.bet,done:false,doubled:false,splitAce:ace,surrendered:false,firstAction:true,misplayed:h.misplayed};
+      const h2={cards:[b,dealVisible()],bet:R.bet,wager:R.bet,done:false,doubled:false,splitAce:ace,surrendered:false,firstAction:true,misplayed:h.misplayed};
       if(ace){ h1.done=true; h2.done=true; }
       R.hands=[h1,h2]; R.hi=0; updateReadouts();
       if(ace){ advance(); } else { showActions(); }
@@ -1574,6 +1587,7 @@ function basicStrategy(c1,c2,up){
   }
   function finishRound(res,msg){
     S.bank+=res; S.hands++;
+    if(R.anyDecision){ S.decidedRounds++; if(!R.misplayed)S.cleanRounds++; }
     S.expected+=R.roundExp; S.evLost+=R.roundReg;
     S.hist.push({actual:S.bank-S.start, exp:S.expected});
     $('pMessage').className='feedback '+(res>0?'ok':res<0?'err':'');
@@ -1594,6 +1608,7 @@ function basicStrategy(c1,c2,up){
     $('pDLost').textContent=money(-S.evLost); $('pDLost').style.color=S.evLost>0.5?'var(--bad)':'var(--mut)';
     setColored('pDLuck',luck);
     $('pDDec').textContent=S.decisions?`${S.correct}/${S.decisions} (${Math.round(S.correct/S.decisions*100)}%)`:'—';
+    $('pDClean').textContent=S.decidedRounds?`${S.cleanRounds}/${S.decidedRounds} (${Math.round(S.cleanRounds/S.decidedRounds*100)}%)`:'—';
     $('pVerdict').innerHTML=verdict(net,luck,S.evLost);
     drawChart();
   }
