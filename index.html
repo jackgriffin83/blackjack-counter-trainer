@@ -1,0 +1,1691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Card Counting Trainer — Hi-Lo, Deviations & Odds</title>
+<style>
+  :root{
+    --felt:#0b5a3a; --felt2:#0a4a30; --gold:#e8c468; --gold2:#c9a23f;
+    --ink:#0d1512; --card:#13201b; --card2:#182a23; --line:#2a3f35;
+    --txt:#e8efe9; --mut:#9fb3a8; --good:#4ec77f; --bad:#e2625a; --warn:#e8b14e;
+    --blue:#5aa2e0;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:
+      radial-gradient(1200px 700px at 50% -10%, #11724a 0%, var(--felt) 45%, var(--felt2) 100%);
+    color:var(--txt); min-height:100vh; line-height:1.5;
+  }
+  .wrap{max-width:960px;margin:0 auto;padding:24px 18px 80px}
+  header h1{font-size:26px;margin:0 0 4px;letter-spacing:.3px}
+  header h1 .chip{color:var(--gold)}
+  header p.sub{margin:0;color:var(--mut);font-size:14px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 18px;border-bottom:1px solid var(--line);padding-bottom:10px}
+  .tab{
+    background:var(--card);border:1px solid var(--line);color:var(--txt);
+    padding:8px 14px;border-radius:999px;cursor:pointer;font-size:13.5px;font-weight:600;
+    transition:.15s;
+  }
+  .tab:hover{border-color:var(--gold2)}
+  .tab.active{background:linear-gradient(180deg,var(--gold),var(--gold2));color:#1a1206;border-color:var(--gold)}
+  .panel{display:none;animation:fade .25s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:0 0 16px}
+  .box h2{margin:0 0 10px;font-size:18px;color:var(--gold)}
+  .box h3{margin:18px 0 8px;font-size:15px;color:var(--txt)}
+  p{margin:8px 0}
+  .mut{color:var(--mut)}
+  .small{font-size:13px}
+  code{background:#0c1612;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:13px;color:var(--gold)}
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13.5px}
+  th,td{border:1px solid var(--line);padding:7px 9px;text-align:center}
+  th{background:#0c1612;color:var(--gold);font-weight:600}
+  td.l,th.l{text-align:left}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}
+  .p-plus{background:rgba(78,199,127,.16);color:var(--good)}
+  .p-zero{background:rgba(159,179,168,.16);color:var(--mut)}
+  .p-minus{background:rgba(226,98,90,.16);color:var(--bad)}
+  /* cards */
+  .felt-stage{
+    background:radial-gradient(600px 300px at 50% 0%, #0e6b46, var(--felt2));
+    border:1px solid var(--line);border-radius:16px;padding:26px 18px;text-align:center;margin-bottom:14px;
+    box-shadow:inset 0 2px 30px rgba(0,0,0,.35);
+  }
+  .pcard{
+    display:inline-flex;flex-direction:column;justify-content:space-between;
+    width:120px;height:168px;background:#fdfdfb;border-radius:12px;color:#1a1a1a;
+    padding:10px 12px;font-weight:800;box-shadow:0 10px 24px rgba(0,0,0,.4);
+    margin:0 auto;font-size:30px;position:relative;
+  }
+  .pcard.red{color:#c0282d}
+  .pcard .tl{align-self:flex-start;text-align:left;line-height:1}
+  .pcard .br{align-self:flex-end;text-align:right;line-height:1;transform:rotate(180deg)}
+  .pcard .mid{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:54px}
+  .pcard.back{background:repeating-linear-gradient(45deg,#1d4ed8 0 10px,#1e3a8a 10px 20px);color:transparent}
+  .pcard.empty{background:transparent;border:2px dashed rgba(255,255,255,.25);box-shadow:none}
+  .btn{
+    background:linear-gradient(180deg,var(--gold),var(--gold2));color:#1a1206;border:none;
+    padding:10px 18px;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer;transition:.15s;
+  }
+  .btn:hover{filter:brightness(1.06)}
+  .btn:active{transform:translateY(1px)}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+  .btn.ghost:hover{border-color:var(--gold2)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center}
+  .stat{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin:14px 0}
+  .stat .s{background:#0c1612;border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:96px}
+  .stat .s .k{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}
+  .stat .s .v{font-size:22px;font-weight:800}
+  input[type=number],input[type=text],select{
+    background:#0c1612;border:1px solid var(--line);color:var(--txt);border-radius:9px;
+    padding:9px 11px;font-size:15px;width:120px;text-align:center;
+  }
+  input:focus,select:focus{outline:none;border-color:var(--gold2)}
+  label.fld{display:inline-flex;flex-direction:column;gap:5px;font-size:12px;color:var(--mut);text-align:left}
+  .feedback{min-height:26px;font-weight:700;margin-top:10px}
+  .ok{color:var(--good)} .err{color:var(--bad)}
+  .speedrow input[type=range]{width:160px;accent-color:var(--gold)}
+  .qbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+  .qbtn{background:var(--card2);border:1px solid var(--line);color:var(--txt);padding:10px 16px;border-radius:10px;cursor:pointer;font-weight:600;font-size:14px}
+  .qbtn:hover{border-color:var(--gold2)}
+  .qbtn.correct{background:rgba(78,199,127,.2);border-color:var(--good)}
+  .qbtn.wrong{background:rgba(226,98,90,.2);border-color:var(--bad)}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin:8px 0;font-size:13px}
+  .note{background:rgba(232,177,78,.08);border:1px solid rgba(232,177,78,.3);border-radius:10px;padding:10px 14px;font-size:13px;color:#f1d9a8;margin:12px 0}
+  .disc{font-size:12px;color:var(--mut);border-top:1px solid var(--line);margin-top:24px;padding-top:14px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:640px){.grid2{grid-template-columns:1fr}.pcard{width:96px;height:134px;font-size:24px}.pcard .mid{font-size:44px}}
+  .barbg{background:#0c1612;border:1px solid var(--line);border-radius:8px;height:16px;overflow:hidden}
+  .barfill{height:100%;background:linear-gradient(90deg,var(--bad),var(--warn),var(--good));transition:width .3s}
+  ul.tight{margin:8px 0;padding-left:20px}
+  ul.tight li{margin:4px 0}
+  .kbd{font-size:11px;color:var(--mut)}
+  /* deviation radar */
+  .radar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px;margin-top:16px}
+  .rcard{border:1px solid var(--line);border-radius:12px;padding:11px 13px;background:#0c1612;transition:.25s ease}
+  .rcard .rh{font-weight:800;font-size:15px}
+  .rcard .rp{font-size:12px;color:var(--txt);margin:5px 0 2px}
+  .rcard .rrule{font-size:11.5px;margin-bottom:8px}
+  .rcard .rstatus{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px}
+  .rcard.g{border-color:var(--good);background:rgba(78,199,127,.12);box-shadow:0 0 0 1px rgba(78,199,127,.3),0 6px 18px rgba(78,199,127,.12)}
+  .rcard.g .rstatus{color:var(--good)}
+  .rcard.y{border-color:var(--warn);background:rgba(232,177,78,.09)}
+  .rcard.y .rstatus{color:var(--warn)}
+  .rcard.r{opacity:.5}
+  .rcard.r .rstatus{color:var(--bad)}
+  .lt{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:middle;margin-right:5px}
+  .lt.g{background:var(--good)} .lt.y{background:var(--warn)} .lt.r{background:var(--bad)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>♠ Card Counting <span class="chip">Trainer</span> ♥</h1>
+    <p class="sub">Hi-Lo system · running &amp; true count · the Illustrious 18 + Fab 4 deviations · and the odds behind all of it.</p>
+  </header>
+
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-tab="learn">📚 Learn</button>
+    <button class="tab" data-tab="basic">♣ Basic Strategy</button>
+    <button class="tab" data-tab="drill">⚡ Count Drill</button>
+    <button class="tab" data-tab="shoe">🃏 Live Shoe</button>
+    <button class="tab" data-tab="truecount">🎯 True Count</button>
+    <button class="tab" data-tab="deviations">📐 Deviations</button>
+    <button class="tab" data-tab="odds">📊 The Odds</button>
+    <button class="tab" data-tab="play">🎰 Play + EV</button>
+    <button class="tab" data-tab="sim">🎲 Simulation</button>
+    <button class="tab" data-tab="systems">⚙️ Systems</button>
+  </div>
+
+  <!-- ================= LEARN ================= -->
+  <section class="panel active" id="learn">
+    <div class="box">
+      <h2>Why counting works</h2>
+      <p>A fresh deck has a fixed house edge (~0.5% in a typical 6-deck game with good rules). But the edge isn't static — it <em>drifts</em> as cards are removed. When lots of <strong>low cards</strong> (2–6) have already come out, the shoe is rich in <strong>tens and aces</strong>. That favors the player:</p>
+      <ul class="tight">
+        <li>Blackjacks (paying 3:2) come more often — and they help you, not the dealer.</li>
+        <li>Dealer busts more when forced to hit stiff hands (12–16) into a ten-heavy shoe.</li>
+        <li>Doubles and splits win more.</li>
+      </ul>
+      <p>Counting is just a running estimate of how ten/ace-rich the remaining cards are, so you know <em>when</em> to bet more and <em>when</em> to deviate from basic strategy.</p>
+    </div>
+
+    <div class="box">
+      <h2>The Hi-Lo system</h2>
+      <p>Every card you see gets a tag. Add the tags as cards appear — that sum is your <strong>Running Count (RC)</strong>.</p>
+      <table>
+        <tr><th>Cards</th><th>2&nbsp;3&nbsp;4&nbsp;5&nbsp;6</th><th>7&nbsp;8&nbsp;9</th><th>10&nbsp;J&nbsp;Q&nbsp;K&nbsp;A</th></tr>
+        <tr>
+          <td class="l">Value</td>
+          <td><span class="pill p-plus">+1</span></td>
+          <td><span class="pill p-zero">0</span></td>
+          <td><span class="pill p-minus">−1</span></td>
+        </tr>
+      </table>
+      <p class="small mut">Hi-Lo is "balanced": a full deck counts to exactly 0. That's what lets us convert to a true count.</p>
+      <h3>Pro tip: cancel in pairs</h3>
+      <p>Don't add one at a time on a full table. A +1 and a −1 cancel instantly. See a 5 and a King together? Net 0 — move on. Counters scan the felt and cancel.</p>
+    </div>
+
+    <div class="box">
+      <h2>Running count → True count</h2>
+      <p>A running count of +6 means a lot more with one deck left than with five decks left. So we normalize by the number of decks remaining:</p>
+      <p style="text-align:center;font-size:18px;margin:14px 0"><code>True Count = Running Count ÷ Decks Remaining</code></p>
+      <p>Estimate decks remaining by eyeballing the discard tray (a typical stack ≈ 1 deck per ~1 inch / 52 cards). Round to the nearest half-deck.</p>
+      <p class="small mut">Example: RC = +9, about 3 decks left → TC = +3. RC = +9 with 1.5 decks left → TC = +6 (a much hotter shoe).</p>
+      <h3>What the true count buys you</h3>
+      <p>Rough rule of thumb for Hi-Lo: <strong>each +1 of true count ≈ +0.5% to the player's edge.</strong> If a game starts at −0.5% for the player, you reach roughly break-even around TC +1 and gain a real edge above it.</p>
+    </div>
+
+    <div class="box">
+      <h2>The four skills, in order</h2>
+      <ol class="tight">
+        <li><strong>Perfect basic strategy</strong> — automatic, no thinking. Counting on top of bad basic strategy loses money.</li>
+        <li><strong>Keep the running count</strong> — fast and accurate through a full shoe (the <em>Count Drill</em> &amp; <em>Live Shoe</em> tabs).</li>
+        <li><strong>Convert to true count</strong> — divide on the fly (the <em>True Count</em> tab).</li>
+        <li><strong>Bet &amp; play by the count</strong> — spread your bets and apply deviations (the <em>Deviations</em> &amp; <em>Odds</em> tabs).</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ================= BASIC STRATEGY ================= -->
+  <section class="panel" id="basic">
+    <div class="box">
+      <h2>♣ Basic Strategy — the foundation</h2>
+      <p>Before any counting, you must play <strong>perfect basic strategy</strong>: the mathematically optimal play for every hand against every dealer up-card, derived by computing the EV of each option over all possible card sequences. It gets the house edge down to ~0.5%. Counting only adds value <em>on top of</em> flawless basic strategy — without it, the count is worthless.</p>
+      <p class="small mut">Charts below are for <strong>6 decks, dealer stands on soft 17 (S17), double after split allowed (DAS)</strong>. The trainer is driven by the exact same engine as the charts, so they always agree.</p>
+      <div class="legend">
+        <span><span class="pill" style="background:rgba(226,98,90,.18);color:var(--bad)">H</span> Hit</span>
+        <span><span class="pill" style="background:rgba(78,199,127,.18);color:var(--good)">S</span> Stand</span>
+        <span><span class="pill" style="background:rgba(90,162,224,.2);color:var(--blue)">D</span> Double (else Hit)</span>
+        <span><span class="pill" style="background:rgba(200,150,232,.2);color:#c89ae8">P</span> Split</span>
+      </div>
+    </div>
+
+    <div class="box">
+      <h3 style="color:var(--gold);margin-top:0">Hard totals</h3>
+      <div style="overflow-x:auto"><table id="bsHard"></table></div>
+      <h3 style="color:var(--gold)">Soft totals (one Ace as 11)</h3>
+      <div style="overflow-x:auto"><table id="bsSoft"></table></div>
+      <h3 style="color:var(--gold)">Pairs</h3>
+      <div style="overflow-x:auto"><table id="bsPair"></table></div>
+      <div class="note"><strong>Surrender (if offered, S17):</strong> surrender (give up half) on hard <strong>16 vs 9, 10, A</strong> and hard <strong>15 vs 10</strong> — these beat hitting or standing. Surrender is decided before anything else. <strong>Never take insurance</strong> as a basic-strategy player (only counters do, at TC ≥ +3).</div>
+    </div>
+
+    <div class="box">
+      <h2>🃏 Basic strategy trainer</h2>
+      <p class="small mut">A hand is dealt. Make the optimal basic-strategy play (no count involved here).</p>
+      <div class="felt-stage">
+        <div class="mut small">Dealer shows</div>
+        <div id="bsDealer" style="margin:8px 0"></div>
+        <div class="mut small" style="margin-top:14px">Your hand</div>
+        <div id="bsPlayer" style="margin:8px 0"></div>
+        <div id="bsTotal" class="mut" style="margin-top:6px"></div>
+      </div>
+      <div class="qbtns" id="bsBtns"></div>
+      <div class="feedback" id="bsFeedback"></div>
+      <div class="row"><button class="btn ghost" id="bsNext" style="display:none">Next hand ▶</button></div>
+      <div class="stat">
+        <div class="s"><div class="k">Correct</div><div class="v" id="bsRight">0</div></div>
+        <div class="s"><div class="k">Attempts</div><div class="v" id="bsTotalN">0</div></div>
+        <div class="s"><div class="k">Accuracy</div><div class="v" id="bsAcc">—</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= COUNT DRILL ================= -->
+  <section class="panel" id="drill">
+    <div class="box">
+      <h2>⚡ Count Drill — flash cards</h2>
+      <p class="small mut">Cards flash one at a time. Keep the running count in your head. Hit <strong>Stop</strong> (or finish the batch) and enter your count.</p>
+      <div class="felt-stage">
+        <div id="drillCard"></div>
+      </div>
+      <div class="row speedrow">
+        <label class="fld">Cards in batch
+          <input type="number" id="drillCount" value="26" min="5" max="312">
+        </label>
+        <label class="fld">Speed: <span id="spdLabel">1.0s</span>
+          <input type="range" id="drillSpeed" min="300" max="2500" step="100" value="1000">
+        </label>
+        <label class="fld">Style
+          <select id="drillStyle">
+            <option value="single">One at a time</option>
+            <option value="pairs">Cancel in pairs (2 up)</option>
+          </select>
+        </label>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn" id="drillStart">Deal batch</button>
+        <button class="btn ghost" id="drillStop" disabled>Stop &amp; answer</button>
+      </div>
+      <div id="drillAnswer" style="display:none;margin-top:16px">
+        <div class="row">
+          <label class="fld">Your running count
+            <input type="number" id="drillGuess" placeholder="?">
+          </label>
+          <button class="btn" id="drillCheck">Check</button>
+        </div>
+        <div class="feedback" id="drillFeedback"></div>
+      </div>
+      <div class="stat">
+        <div class="s"><div class="k">Cards seen</div><div class="v" id="drillSeen">0</div></div>
+        <div class="s"><div class="k">Streak</div><div class="v" id="drillStreak">0</div></div>
+        <div class="s"><div class="k">Accuracy</div><div class="v" id="drillAcc">—</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= LIVE SHOE ================= -->
+  <section class="panel" id="shoe">
+    <div class="box">
+      <h2>🃏 Live Shoe — count a real deal</h2>
+      <p class="small mut">Deal a full multi-deck shoe one card at a time, just like a real game. We'll periodically quiz you on the running count — and on the true count, using real decks-remaining. Don't peek until you've answered.</p>
+      <div class="row" style="margin-bottom:12px">
+        <label class="fld">Decks
+          <select id="shoeDecks"><option>1</option><option>2</option><option selected>6</option><option>8</option></select>
+        </label>
+        <label class="fld">Quiz me every
+          <select id="shoeQuizFreq">
+            <option value="0">Never (free count)</option>
+            <option value="10">10 cards</option>
+            <option value="15" selected>15 cards</option>
+            <option value="26">26 cards</option>
+          </select>
+        </label>
+        <button class="btn" id="shoeNew">New shoe</button>
+      </div>
+      <div class="felt-stage">
+        <div id="shoeCard"></div>
+        <div class="mut small" id="shoePen" style="margin-top:14px"></div>
+        <div class="barbg" style="max-width:360px;margin:8px auto 0"><div class="barfill" id="shoeBar" style="width:0%"></div></div>
+      </div>
+      <div class="row">
+        <button class="btn" id="shoeDeal" disabled>Deal next ▶</button>
+        <button class="btn ghost" id="shoeAuto" disabled>Auto-deal</button>
+        <button class="btn ghost" id="shoeReveal" disabled>Reveal count 👁</button>
+      </div>
+      <div id="shoeReveals" class="stat" style="display:none">
+        <div class="s"><div class="k">Running count</div><div class="v" id="shoeRC">0</div></div>
+        <div class="s"><div class="k">Decks left</div><div class="v" id="shoeDL">—</div></div>
+        <div class="s"><div class="k">True count</div><div class="v" id="shoeTC">—</div></div>
+      </div>
+
+      <!-- quiz overlay -->
+      <div id="shoeQuiz" class="box" style="display:none;background:var(--card2);border-color:var(--gold2);margin-top:14px">
+        <h3 style="margin-top:0;color:var(--gold)" id="shoeQuizTitle">Count check</h3>
+        <div class="row">
+          <label class="fld">Running count
+            <input type="number" id="qRC" placeholder="RC">
+          </label>
+          <label class="fld" id="qTCwrap">True count (1 decimal)
+            <input type="number" step="0.5" id="qTC" placeholder="TC">
+          </label>
+          <button class="btn" id="qSubmit">Submit</button>
+        </div>
+        <div class="feedback" id="qFeedback"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= TRUE COUNT ================= -->
+  <section class="panel" id="truecount">
+    <div class="box">
+      <h2>🎯 True Count conversion drill</h2>
+      <p class="small mut">The math is simple — doing it instantly under pressure is the skill. You're given a running count and decks remaining; give the true count (rounded toward zero, the conservative standard).</p>
+      <div class="felt-stage">
+        <div style="font-size:18px;color:var(--mut)">Running count</div>
+        <div style="font-size:52px;font-weight:800;color:var(--gold)" id="tcRC">+9</div>
+        <div style="font-size:18px;color:var(--mut);margin-top:8px">Decks remaining</div>
+        <div style="font-size:40px;font-weight:800" id="tcDecks">3</div>
+      </div>
+      <div class="row">
+        <label class="fld">True count
+          <input type="number" step="1" id="tcGuess" placeholder="TC">
+        </label>
+        <button class="btn" id="tcCheck">Check</button>
+        <button class="btn ghost" id="tcNext">New ▶</button>
+      </div>
+      <div class="feedback" id="tcFeedback"></div>
+      <div class="stat">
+        <div class="s"><div class="k">Correct</div><div class="v" id="tcRight">0</div></div>
+        <div class="s"><div class="k">Attempts</div><div class="v" id="tcTotal">0</div></div>
+      </div>
+      <div class="note">Standard practice: <strong>round toward zero</strong> (truncate). RC +9 with 2.5 decks left = 3.6 → use TC <strong>+3</strong>. Some counters round to nearest; pick one and be consistent. This drill accepts the truncated value.</div>
+    </div>
+  </section>
+
+  <!-- ================= DEVIATIONS ================= -->
+  <section class="panel" id="deviations">
+    <div class="box">
+      <h2>📐 Deviations — when to break basic strategy</h2>
+      <p>Basic strategy is the best play <em>on average</em>. But at a known true count, the right play can change. A <strong>deviation</strong> (a.k.a. "index play") tells you the TC threshold where you switch. Memorizing the most valuable ones — the <strong>Illustrious 18</strong> plus the <strong>Fab 4</strong> surrenders — captures the large majority of the extra value beyond betting.</p>
+      <div class="note"><strong>Reading an index:</strong> "Stand if TC ≥ index, otherwise basic strategy." For insurance, "take it if TC ≥ +3." The single most profitable deviation in the game is taking <strong>insurance at +3</strong> — bigger than any playing change.</div>
+    </div>
+
+    <div class="box">
+      <h2>The Illustrious 18 <span class="small mut">(6-deck, S17 — ranked by value)</span></h2>
+      <table id="i18table">
+        <tr><th>#</th><th class="l">Your hand</th><th>Dealer</th><th>Index (TC)</th><th class="l">Action at/above index</th></tr>
+      </table>
+      <div class="legend">
+        <span><span class="pill p-plus">positive index</span> deviate when shoe is hot</span>
+        <span><span class="pill p-minus">negative index</span> deviate when shoe is cold</span>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>The Fab 4 — late surrender deviations</h2>
+      <table id="fab4table">
+        <tr><th class="l">Your hand</th><th>Dealer</th><th>Index (TC)</th><th class="l">Action</th></tr>
+      </table>
+      <p class="small mut">Only applies where late surrender is offered. Surrender 16 vs 10 / 15 vs 10 by basic strategy already; these are the count-dependent additions.</p>
+    </div>
+
+    <div class="box">
+      <h2>🚦 Deviation Radar</h2>
+      <p>Drag the true count and watch which plays light up. This is the mental model in action: as the shoe heats or cools, plays cross their index and the correct decision diverges from basic strategy.</p>
+      <div class="legend">
+        <span><span class="lt g"></span> <strong>Green</strong> — deviation is now the better play</span>
+        <span><span class="lt y"></span> <strong>Yellow</strong> — within one true count of flipping; stay alert</span>
+        <span><span class="lt r"></span> <strong>Red</strong> — stick with basic strategy</span>
+      </div>
+      <div class="row" style="justify-content:flex-start;gap:18px;margin-top:14px">
+        <label class="fld" style="flex:1;min-width:240px">True count: <span id="radarTClabel" style="color:var(--gold);font-weight:800;font-size:16px">+0</span>
+          <input type="range" id="radarTC" min="-6" max="10" step="1" value="0" style="width:100%;accent-color:var(--gold)">
+        </label>
+      </div>
+      <div class="stat">
+        <div class="s"><div class="k">Deviations active</div><div class="v" id="radarActive" style="color:var(--good)">0</div></div>
+        <div class="s"><div class="k">On the verge</div><div class="v" id="radarVerge" style="color:var(--warn)">0</div></div>
+        <div class="s"><div class="k">Status</div><div class="v" id="radarPlay" style="font-size:15px">—</div></div>
+      </div>
+      <div class="radar-grid" id="radarGrid"></div>
+      <div class="note small" style="margin-top:16px">Cards sort most-actionable first, so the plays you need <em>right now</em> rise to the top. Notice that around a neutral count almost everything is red — most deviations only matter at counts you reach a minority of the time, which is why betting (not playing) drives most of a counter's edge.</div>
+    </div>
+
+    <div class="box">
+      <h2>🧠 Deviation quiz</h2>
+      <p class="small mut">You're dealt a hand at a given true count. Make the play.</p>
+      <div class="felt-stage" id="devScenario">
+        <div style="font-size:15px;color:var(--mut)">True count</div>
+        <div id="devTC" style="font-size:40px;font-weight:800;color:var(--gold)">+3</div>
+        <div id="devHand" style="font-size:20px;margin:10px 0;font-weight:700"></div>
+        <div id="devVs" class="mut"></div>
+      </div>
+      <div class="qbtns" id="devBtns"></div>
+      <div class="feedback" id="devFeedback"></div>
+      <div class="row"><button class="btn ghost" id="devNext" style="display:none">Next hand ▶</button></div>
+      <div class="stat">
+        <div class="s"><div class="k">Correct</div><div class="v" id="devRight">0</div></div>
+        <div class="s"><div class="k">Attempts</div><div class="v" id="devTotal">0</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ODDS ================= -->
+  <section class="panel" id="odds">
+    <div class="box">
+      <h2>📊 The odds, honestly</h2>
+      <p>Card counting gives a real but <strong>small</strong> edge — typically <strong>0.5%–1.5%</strong> over the house with a good spread and good rules. It is a grind with high variance, not a money printer. The math below shows why it works and how thin the margin really is.</p>
+    </div>
+
+    <div class="box">
+      <h2>House edge by rules</h2>
+      <p class="small mut">Approximate off-the-top house edge (player disadvantage) for 6-deck before counting. Rules matter more than people think:</p>
+      <table>
+        <tr><th class="l">Rule</th><th>Effect on player edge</th></tr>
+        <tr><td class="l">Blackjack pays 3:2 (baseline)</td><td>—</td></tr>
+        <tr><td class="l">Blackjack pays 6:5 😱</td><td><span class="pill p-minus">−1.39%</span></td></tr>
+        <tr><td class="l">Dealer hits soft 17 (H17)</td><td><span class="pill p-minus">−0.22%</span></td></tr>
+        <tr><td class="l">Double after split allowed (DAS)</td><td><span class="pill p-plus">+0.14%</span></td></tr>
+        <tr><td class="l">Late surrender allowed</td><td><span class="pill p-plus">+0.08%</span></td></tr>
+        <tr><td class="l">Re-split aces</td><td><span class="pill p-plus">+0.08%</span></td></tr>
+        <tr><td class="l">Single deck vs 6-deck</td><td><span class="pill p-plus">+0.30%+</span></td></tr>
+      </table>
+      <div class="note"><strong>Avoid 6:5 tables entirely.</strong> A 6:5 blackjack costs ~1.4% — more than counting can ever earn back. The rule "3:2" should be printed on the felt; if it says 6:5, walk.</div>
+    </div>
+
+    <div class="box">
+      <h2>Edge vs. true count</h2>
+      <p class="small mut">Player edge ≈ <code>(TC − 1) × 0.5%</code> as a rough Hi-Lo approximation for a typical 6-deck S17 game (~−0.5% off the top). Move the slider:</p>
+      <div class="row" style="justify-content:flex-start;gap:18px">
+        <label class="fld" style="flex:1;min-width:220px">True count: <span id="edgeTClabel" style="color:var(--gold);font-weight:800">+2</span>
+          <input type="range" id="edgeTC" min="-5" max="10" step="1" value="2" style="width:100%;accent-color:var(--gold)">
+        </label>
+      </div>
+      <div class="stat">
+        <div class="s"><div class="k">Player edge</div><div class="v" id="edgeVal">+0.5%</div></div>
+        <div class="s"><div class="k">Who's favored</div><div class="v" id="edgeWho" style="font-size:16px">Player</div></div>
+        <div class="s"><div class="k">Suggested bet</div><div class="v" id="edgeBet" style="font-size:16px">2 units</div></div>
+      </div>
+      <div class="small mut">Bet ramp shown uses a common conservative spread: flat minimum at/below TC +1, then ~1 unit per +1 of edge, capped. Real ramps depend on bankroll &amp; risk tolerance.</div>
+    </div>
+
+    <div class="box">
+      <h2>Bankroll, variance &amp; risk of ruin</h2>
+      <ul class="tight">
+        <li><strong>Variance dwarfs the edge.</strong> Standard deviation per hand is ~1.1–1.3 betting units. With a ~1% edge you win about 0.01 units/hand on average but swing ±1.15 units each hand. Hundreds of hours can stay underwater.</li>
+        <li><strong>Bankroll rule of thumb:</strong> to keep risk of ruin low (~5% or less), you generally want a bankroll of several hundred max-bets — often quoted as <strong>~1,000× your minimum bet</strong> for a moderate spread.</li>
+        <li><strong>Hourly EV</strong> ≈ (edge) × (avg bet) × (hands/hour). Example: 1% edge × $50 avg bet × 100 hands = <strong>~$50/hr</strong> expected — with a standard deviation of hundreds of dollars per hour.</li>
+        <li><strong>The Kelly criterion</strong> says bet a fraction of bankroll proportional to your edge. Most advantage players bet a <em>fraction</em> of full Kelly (½ or less) to cut variance.</li>
+      </ul>
+      <div class="note">⚖️ <strong>Reality check:</strong> Counting is legal (it's just thinking), but casinos are private property and can bar you, shuffle early, or back you off. The edge is real but thin, the hours are long, and the swings are brutal. Treat this as a skill-and-math exercise first.</div>
+    </div>
+
+    <div class="box">
+      <h2>Quick EV calculator</h2>
+      <div class="grid2">
+        <label class="fld">Your edge (%)<input type="number" id="evEdge" value="1" step="0.1"></label>
+        <label class="fld">Average bet ($)<input type="number" id="evBet" value="50"></label>
+        <label class="fld">Hands per hour<input type="number" id="evHands" value="100"></label>
+        <label class="fld">Hours played<input type="number" id="evHours" value="100"></label>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="evCalc">Calculate</button></div>
+      <div class="stat">
+        <div class="s"><div class="k">Expected/hr</div><div class="v" id="evHr" style="font-size:18px">—</div></div>
+        <div class="s"><div class="k">Expected total</div><div class="v" id="evTotal" style="font-size:18px">—</div></div>
+        <div class="s"><div class="k">~1 SD swing (total)</div><div class="v" id="evSD" style="font-size:18px">—</div></div>
+      </div>
+      <p class="small mut">SD estimate uses ~1.15 units/hand standard deviation. "1 SD swing" means a typical result lands within ± that amount of the expected total about two-thirds of the time — your actual outcome can easily be negative even when the math is in your favor.</p>
+    </div>
+  </section>
+
+  <!-- ================= PLAY + EV ================= -->
+  <section class="panel" id="play">
+    <div class="box">
+      <h2>🎰 Play Session — results vs. EV</h2>
+      <p>Play real hands off a live shoe. We track two things that people constantly confuse: <strong>what actually happened to your money</strong>, and <strong>how well you actually played</strong>. Every decision is scored against the mathematically best play <em>for the exact remaining cards</em> — so the count changes the correct play, just like real life.</p>
+      <p class="small mut">The gap between your bankroll and the EV of perfect play splits cleanly into two buckets: <strong>EV lost to misplays</strong> (your fault) and <strong>luck</strong> (variance — not your fault, good or bad). You can win a session while playing badly, or lose while playing perfectly. This shows you which.</p>
+      <div class="row" style="justify-content:flex-start;gap:14px">
+        <label class="fld">Starting bankroll ($)<input type="number" id="pBank" value="1000"></label>
+        <label class="fld">Decks<select id="pDecks"><option>1</option><option>2</option><option selected>6</option><option>8</option></select></label>
+        <label class="fld">Penetration (%)<input type="number" id="pPen" value="75"></label>
+        <label class="small" style="display:flex;align-items:center;gap:7px;align-self:flex-end;padding-bottom:9px"><input type="checkbox" id="pShowCount" checked> Show count</label>
+        <button class="btn" id="pNew" style="align-self:flex-end">New session</button>
+      </div>
+    </div>
+
+    <div class="box" id="pTableBox" style="display:none">
+      <div class="felt-stage">
+        <div class="row" style="justify-content:space-between;max-width:520px;margin:0 auto 6px">
+          <div class="mut small" id="pCountReadout">&nbsp;</div>
+          <div class="mut small" id="pBankReadout">&nbsp;</div>
+        </div>
+        <div class="mut small">Dealer</div>
+        <div id="pDealer" style="margin:8px 0 4px;min-height:150px"></div>
+        <div class="mut small" id="pDealerVal">&nbsp;</div>
+        <hr style="border:none;border-top:1px solid var(--line);max-width:420px;margin:14px auto">
+        <div class="mut small">You</div>
+        <div id="pPlayer" style="margin:8px 0 4px;min-height:150px"></div>
+        <div class="mut small" id="pPlayerVal">&nbsp;</div>
+      </div>
+
+      <!-- betting -->
+      <div id="pBetRow" class="row">
+        <label class="fld">Bet ($)<input type="number" id="pBet" value="25"></label>
+        <div class="row" style="gap:6px">
+          <button class="btn ghost qbtn" data-chip="-25">−25</button>
+          <button class="btn ghost qbtn" data-chip="25">+25</button>
+          <button class="btn ghost qbtn" data-chip="100">+100</button>
+        </div>
+        <button class="btn" id="pDeal">Deal ▶</button>
+      </div>
+
+      <!-- actions -->
+      <div id="pActionRow" class="qbtns" style="display:none">
+        <button class="qbtn" data-act="Hit">Hit</button>
+        <button class="qbtn" data-act="Stand">Stand</button>
+        <button class="qbtn" data-act="Double">Double</button>
+        <button class="qbtn" data-act="Split">Split</button>
+        <button class="qbtn" data-act="Surrender">Surrender</button>
+      </div>
+      <div class="feedback" id="pMessage"></div>
+      <div id="pAdvice" class="small" style="min-height:20px;color:var(--mut)"></div>
+    </div>
+
+    <div class="box" id="pDashBox" style="display:none">
+      <h3 style="margin-top:0;color:var(--gold)">Session scorecard</h3>
+      <div class="stat">
+        <div class="s"><div class="k">Bankroll</div><div class="v" id="pDBank" style="font-size:18px">—</div></div>
+        <div class="s"><div class="k">Actual net</div><div class="v" id="pDNet" style="font-size:18px">—</div></div>
+        <div class="s"><div class="k">Expected (perfect)</div><div class="v" id="pDExp" style="font-size:18px">—</div></div>
+        <div class="s"><div class="k">EV lost to misplays</div><div class="v" id="pDLost" style="font-size:18px">—</div></div>
+        <div class="s"><div class="k">Luck (variance)</div><div class="v" id="pDLuck" style="font-size:18px">—</div></div>
+        <div class="s"><div class="k">Decisions correct</div><div class="v" id="pDDec" style="font-size:16px">—</div></div>
+      </div>
+      <div class="note" id="pVerdict">Play some hands to see the breakdown.</div>
+      <h3 style="color:var(--gold)">Actual bankroll vs. EV of perfect play</h3>
+      <canvas id="pCanvas" width="900" height="300" style="width:100%;height:auto;background:#0c1612;border:1px solid var(--line);border-radius:10px"></canvas>
+      <div class="legend">
+        <span><span class="lt g" style="background:var(--good)"></span> Your actual net</span>
+        <span><span class="lt" style="background:var(--gold)"></span> Expected net with perfect play</span>
+      </div>
+      <p class="small mut">When your actual line sits <em>above</em> the gold EV line, variance is in your favor (you're running lucky). Below it, you're running unlucky. If the two lines diverge because of <strong>EV lost to misplays</strong>, that part is on you, not the cards.</p>
+    </div>
+  </section>
+
+  <!-- ================= SIMULATION ================= -->
+  <section class="panel" id="sim">
+    <div class="box">
+      <h2>🎲 Monte Carlo session simulator</h2>
+      <p>This deals real shuffled shoes, tracks the true count round-by-round, sizes your bet off a count-based ramp, and resolves each round with the count-dependent edge plus realistic per-hand variance (~1.15 units SD). It's the honest picture: a thin edge fighting huge swings.</p>
+      <div class="grid2">
+        <label class="fld">Bankroll ($)<input type="number" id="simBank" value="10000"></label>
+        <label class="fld">Min bet / unit ($)<input type="number" id="simUnit" value="25"></label>
+        <label class="fld">Max bet (units)<input type="number" id="simSpread" value="8"></label>
+        <label class="fld">Rounds to play<input type="number" id="simRounds" value="1000"></label>
+        <label class="fld">Decks<select id="simDecks"><option>2</option><option selected>6</option><option>8</option></select></label>
+        <label class="fld">Penetration (%)<input type="number" id="simPen" value="75"></label>
+      </div>
+      <div class="row" style="justify-content:flex-start;margin-top:10px">
+        <label class="small" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="simWong"> Wong out (don't bet when TC &lt; +1, but keep watching)</label>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="simRun">Run single session</button>
+        <button class="btn ghost" id="simRun1k">Run 1,000 sessions (risk of ruin)</button>
+      </div>
+    </div>
+
+    <div class="box" id="simOut" style="display:none">
+      <h3 style="margin-top:0;color:var(--gold)">Equity curve — one session</h3>
+      <canvas id="simCanvas" width="900" height="340" style="width:100%;height:auto;background:#0c1612;border:1px solid var(--line);border-radius:10px"></canvas>
+      <div class="stat">
+        <div class="s"><div class="k">Ending bankroll</div><div class="v" id="simEnd" style="font-size:18px">—</div></div>
+        <div class="s"><div class="k">Profit</div><div class="v" id="simProfit" style="font-size:18px">—</div></div>
+        <div class="s"><div class="k">Peak / trough</div><div class="v" id="simPeak" style="font-size:15px">—</div></div>
+        <div class="s"><div class="k">Total wagered</div><div class="v" id="simWag" style="font-size:15px">—</div></div>
+        <div class="s"><div class="k">Avg bet</div><div class="v" id="simAvg" style="font-size:18px">—</div></div>
+      </div>
+      <p class="small mut">Each run is one possible reality. Re-run it a few times — watch the same +EV strategy produce wins, losses, and gut-punch drawdowns. That spread <em>is</em> the point.</p>
+    </div>
+
+    <div class="box" id="simOut1k" style="display:none">
+      <h3 style="margin-top:0;color:var(--gold)">1,000 sessions — distribution of outcomes</h3>
+      <canvas id="simHist" width="900" height="260" style="width:100%;height:auto;background:#0c1612;border:1px solid var(--line);border-radius:10px"></canvas>
+      <div class="stat">
+        <div class="s"><div class="k">Risk of ruin</div><div class="v" id="simRuin" style="font-size:18px">—</div></div>
+        <div class="s"><div class="k">% profitable</div><div class="v" id="simWin" style="font-size:18px">—</div></div>
+        <div class="s"><div class="k">Median end</div><div class="v" id="simMed" style="font-size:16px">—</div></div>
+        <div class="s"><div class="k">Mean end</div><div class="v" id="simMean" style="font-size:16px">—</div></div>
+        <div class="s"><div class="k">Best / worst</div><div class="v" id="simBW" style="font-size:14px">—</div></div>
+      </div>
+      <p class="small mut">"Risk of ruin" = fraction of sessions where the bankroll hit zero before the rounds ran out. This is why bankroll management (often ~1,000× the unit bet) matters far more than squeezing out the last index play.</p>
+    </div>
+  </section>
+
+  <!-- ================= SYSTEMS ================= -->
+  <section class="panel" id="systems">
+    <div class="box">
+      <h2>⚙️ Other counting systems</h2>
+      <p>Hi-Lo is the most popular system because it's the best balance of <em>simplicity</em> and <em>power</em>. But there's a whole family, trading ease for accuracy. They're rated on three correlations:</p>
+      <ul class="tight">
+        <li><strong>Betting Correlation (BC)</strong> — how well the count predicts <em>profitable betting situations</em>. This drives most of your money, so BC matters most. Hi-Lo is already ~0.97.</li>
+        <li><strong>Playing Efficiency (PE)</strong> — how well it predicts the right <em>deviation</em> (when to alter a play). Higher-level systems win here.</li>
+        <li><strong>Insurance Correlation (IC)</strong> — how well it predicts when insurance is good.</li>
+        <li><strong>Level</strong> — the size of the tags. Level 1 (±1) is easy; Level 2/3 (±2, ±3) is more accurate but much harder to keep error-free at speed.</li>
+        <li><strong>Balanced vs unbalanced</strong> — balanced systems count to 0 over a full deck and need a true-count conversion; unbalanced ones (KO, Red 7) bake the adjustment into a running count, skipping the division.</li>
+      </ul>
+      <div class="note"><strong>The practical truth:</strong> a Level-1 system run with zero errors beats a Level-3 system run with mistakes. For almost everyone, well-drilled <strong>Hi-Lo</strong> (or unbalanced <strong>KO</strong> if you hate dividing) captures the vast majority of the available edge.</div>
+    </div>
+
+    <div class="box">
+      <h2>System comparison</h2>
+      <div style="overflow-x:auto"><table id="sysTable"></table></div>
+      <p class="small mut">BC/PE/IC are approximate published figures and vary by source and ruleset. Aces tagged 0 usually means a <em>side count</em> of aces is recommended for betting accuracy — extra mental load.</p>
+    </div>
+
+    <div class="box">
+      <h2>Card tags side-by-side</h2>
+      <div style="overflow-x:auto"><table id="tagTable"></table></div>
+      <p class="small mut">Read down a column to learn a system's tags. Notice how Hi-Lo and KO differ only on the 7; that one change makes KO unbalanced and removes the need to convert to true count.</p>
+    </div>
+  </section>
+
+  <div class="disc">
+    Educational tool for learning the math and mechanics of Hi-Lo counting. Index numbers shown are standard published Hi-Lo indices for 6-deck S17 and will vary slightly by ruleset/source. Gambling involves real financial risk; the expected edge from counting is small and the variance is large. Play within your means.
+  </div>
+</div>
+
+<script>
+/* ---------- shared ---------- */
+const SUITS=[{s:'♠',r:false},{s:'♥',r:true},{s:'♦',r:true},{s:'♣',r:false}];
+const RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+function hiLo(rank){
+  if(['2','3','4','5','6'].includes(rank))return 1;
+  if(['7','8','9'].includes(rank))return 0;
+  return -1; // 10 J Q K A
+}
+function cardHTML(rank,suit){
+  const r=suit.r?'red':'';
+  return `<div class="pcard ${r}"><div class="tl">${rank}<br>${suit.s}</div><div class="mid">${suit.s}</div><div class="br">${rank}<br>${suit.s}</div></div>`;
+}
+function randCard(){
+  const rank=RANKS[Math.floor(Math.random()*RANKS.length)];
+  const suit=SUITS[Math.floor(Math.random()*SUITS.length)];
+  return {rank,suit};
+}
+function trunc(x){return x<0?Math.ceil(x):Math.floor(x);}
+
+/* ---------- tabs ---------- */
+document.getElementById('tabs').addEventListener('click',e=>{
+  const t=e.target.closest('.tab'); if(!t)return;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  document.getElementById(t.dataset.tab).classList.add('active');
+});
+
+/* ================= COUNT DRILL ================= */
+(function(){
+  let timer=null, rc=0, seen=0, running=false, streak=0, hits=0, tries=0;
+  const stage=document.getElementById('drillCard');
+  const speed=document.getElementById('drillSpeed');
+  const spdLabel=document.getElementById('spdLabel');
+  speed.addEventListener('input',()=>spdLabel.textContent=(speed.value/1000).toFixed(1)+'s');
+
+  function showEmpty(){stage.innerHTML='<div class="pcard empty"></div>';}
+  showEmpty();
+
+  function finish(){
+    running=false; clearInterval(timer);
+    document.getElementById('drillStart').disabled=false;
+    document.getElementById('drillStop').disabled=true;
+    document.getElementById('drillAnswer').style.display='block';
+    document.getElementById('drillGuess').value='';
+    document.getElementById('drillGuess').focus();
+  }
+
+  function start(){
+    rc=0; seen=0; running=true;
+    const total=Math.max(5,Math.min(312,+document.getElementById('drillCount').value||26));
+    const pairs=document.getElementById('drillStyle').value==='pairs';
+    document.getElementById('drillStart').disabled=true;
+    document.getElementById('drillStop').disabled=false;
+    document.getElementById('drillAnswer').style.display='none';
+    document.getElementById('drillFeedback').textContent='';
+    let dealt=0;
+    function tick(){
+      if(dealt>=total||!running){finish();return;}
+      const n=pairs?2:1;
+      let html='';
+      for(let i=0;i<n && dealt<total;i++){
+        const c=randCard(); rc+=hiLo(c.rank); seen++; dealt++;
+        html+=cardHTML(c.rank,c.suit);
+      }
+      stage.innerHTML=`<div class="row">${html}</div>`;
+      document.getElementById('drillSeen').textContent=seen;
+    }
+    tick();
+    timer=setInterval(tick,+speed.value);
+  }
+
+  document.getElementById('drillStart').onclick=start;
+  document.getElementById('drillStop').onclick=()=>{running=false;clearInterval(timer);finish();};
+  document.getElementById('drillCheck').onclick=()=>{
+    const g=+document.getElementById('drillGuess').value;
+    const fb=document.getElementById('drillFeedback');
+    tries++;
+    if(g===rc){
+      hits++; streak++;
+      fb.className='feedback ok'; fb.textContent=`✓ Correct — running count was ${rc>=0?'+':''}${rc}.`;
+    }else{
+      streak=0;
+      fb.className='feedback err'; fb.textContent=`✗ You said ${g>=0?'+':''}${g}; actual was ${rc>=0?'+':''}${rc}.`;
+    }
+    document.getElementById('drillStreak').textContent=streak;
+    document.getElementById('drillAcc').textContent=Math.round(hits/tries*100)+'%';
+    showEmpty();
+  };
+  document.getElementById('drillGuess').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('drillCheck').click();});
+})();
+
+/* ================= LIVE SHOE ================= */
+(function(){
+  let shoe=[], rc=0, pos=0, totalCards=0, decks=6, quizFreq=15, lastQuiz=0, autoTimer=null;
+  const card=document.getElementById('shoeCard');
+  function buildShoe(){
+    decks=+document.getElementById('shoeDecks').value;
+    quizFreq=+document.getElementById('shoeQuizFreq').value;
+    shoe=[];
+    for(let d=0;d<decks;d++)for(const r of RANKS)for(const s of SUITS)shoe.push({rank:r,suit:s});
+    for(let i=shoe.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shoe[i],shoe[j]]=[shoe[j],shoe[i]];}
+    rc=0;pos=0;totalCards=shoe.length;lastQuiz=0;
+    card.innerHTML='<div class="pcard back"></div>';
+    document.getElementById('shoeDeal').disabled=false;
+    document.getElementById('shoeAuto').disabled=false;
+    document.getElementById('shoeReveal').disabled=false;
+    document.getElementById('shoeReveals').style.display='none';
+    document.getElementById('shoeQuiz').style.display='none';
+    updatePen();
+  }
+  function decksLeft(){return (totalCards-pos)/52;}
+  function updatePen(){
+    const left=decksLeft();
+    document.getElementById('shoePen').textContent=`${pos} / ${totalCards} dealt · ~${left.toFixed(1)} decks remaining`;
+    document.getElementById('shoeBar').style.width=(pos/totalCards*100)+'%';
+  }
+  function reveal(){
+    const left=decksLeft();
+    const tc= left>0? trunc(rc/left):0;
+    document.getElementById('shoeRC').textContent=(rc>=0?'+':'')+rc;
+    document.getElementById('shoeDL').textContent=left.toFixed(1);
+    document.getElementById('shoeTC').textContent=(tc>=0?'+':'')+tc;
+    document.getElementById('shoeReveals').style.display='flex';
+  }
+  function deal(){
+    if(pos>=totalCards){card.innerHTML='<div class="pcard empty"></div>';document.getElementById('shoePen').textContent='Shoe finished — shuffle up.';stopAuto();return;}
+    const c=shoe[pos++]; rc+=hiLo(c.rank);
+    card.innerHTML=cardHTML(c.rank,c.suit);
+    document.getElementById('shoeReveals').style.display='none';
+    updatePen();
+    if(quizFreq>0 && pos-lastQuiz>=quizFreq && pos<totalCards){lastQuiz=pos;openQuiz();}
+  }
+  function openQuiz(){
+    stopAuto();
+    document.getElementById('qFeedback').textContent='';
+    document.getElementById('qRC').value='';document.getElementById('qTC').value='';
+    document.getElementById('shoeQuiz').style.display='block';
+    document.getElementById('qRC').focus();
+  }
+  document.getElementById('qSubmit').onclick=()=>{
+    const left=decksLeft();
+    const trueTC=left>0?trunc(rc/left):0;
+    const gRC=+document.getElementById('qRC').value;
+    const gTC=+document.getElementById('qTC').value;
+    const fb=document.getElementById('qFeedback');
+    const okRC=gRC===rc;
+    const okTC=Math.abs(gTC-(rc/left))<0.6 || gTC===trueTC; // allow rounding either way
+    if(okRC&&okTC){fb.className='feedback ok';fb.textContent=`✓ Spot on. RC ${rc>=0?'+':''}${rc}, ~${left.toFixed(1)} decks left, TC ≈ ${trueTC>=0?'+':''}${trueTC}.`;}
+    else{fb.className='feedback err';fb.textContent=`RC was ${rc>=0?'+':''}${rc} (you: ${gRC>=0?'+':''}${gRC}). TC ≈ ${trueTC>=0?'+':''}${trueTC} with ${left.toFixed(1)} decks left (you: ${gTC}).`;}
+  };
+  document.getElementById('qTC').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('qSubmit').click();});
+
+  function stopAuto(){if(autoTimer){clearInterval(autoTimer);autoTimer=null;document.getElementById('shoeAuto').textContent='Auto-deal';}}
+  document.getElementById('shoeAuto').onclick=()=>{
+    if(autoTimer){stopAuto();return;}
+    document.getElementById('shoeAuto').textContent='⏸ Pause';
+    autoTimer=setInterval(deal,1100);
+  };
+  document.getElementById('shoeDeal').onclick=deal;
+  document.getElementById('shoeReveal').onclick=reveal;
+  document.getElementById('shoeNew').onclick=()=>{stopAuto();buildShoe();};
+})();
+
+/* ================= TRUE COUNT DRILL ================= */
+(function(){
+  let curRC=0,curDecks=1,right=0,total=0;
+  function next(){
+    curRC=Math.floor(Math.random()*31)-12; // -12..+18
+    curDecks=(Math.floor(Math.random()*11)+2)/2; // 1.0..6.0 in halves
+    document.getElementById('tcRC').textContent=(curRC>=0?'+':'')+curRC;
+    document.getElementById('tcDecks').textContent=curDecks;
+    document.getElementById('tcGuess').value='';
+    document.getElementById('tcFeedback').textContent='';
+    document.getElementById('tcGuess').focus();
+  }
+  document.getElementById('tcCheck').onclick=()=>{
+    const ans=trunc(curRC/curDecks);
+    const g=+document.getElementById('tcGuess').value;
+    const fb=document.getElementById('tcFeedback');
+    total++;
+    if(g===ans){right++;fb.className='feedback ok';fb.textContent=`✓ ${curRC>=0?'+':''}${curRC} ÷ ${curDecks} = ${(curRC/curDecks).toFixed(2)} → TC ${ans>=0?'+':''}${ans}.`;}
+    else{fb.className='feedback err';fb.textContent=`✗ ${curRC>=0?'+':''}${curRC} ÷ ${curDecks} = ${(curRC/curDecks).toFixed(2)} → truncates to ${ans>=0?'+':''}${ans} (you said ${g>=0?'+':''}${g}).`;}
+    document.getElementById('tcRight').textContent=right;
+    document.getElementById('tcTotal').textContent=total;
+  };
+  document.getElementById('tcNext').onclick=next;
+  document.getElementById('tcGuess').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('tcCheck').click();});
+  next();
+})();
+
+/* ================= DEVIATIONS ================= */
+/* Model: dir 'above' = deviate when TC >= idx (hot);  dir 'below' = deviate when TC < idx (cold).
+   basic = the basic-strategy play; dev = the play you switch to once the index triggers.        */
+const I18=[
+  {n:1, hand:'Insurance', vs:'A',  idx:3,  dir:'above', basic:'Decline insurance', dev:'Take insurance'},
+  {n:2, hand:'16',        vs:'10', idx:0,  dir:'above', basic:'Hit',   dev:'Stand'},
+  {n:3, hand:'15',        vs:'10', idx:4,  dir:'above', basic:'Hit',   dev:'Stand'},
+  {n:4, hand:'10,10',     vs:'5',  idx:5,  dir:'above', basic:'Stand', dev:'Split'},
+  {n:5, hand:'10,10',     vs:'6',  idx:4,  dir:'above', basic:'Stand', dev:'Split'},
+  {n:6, hand:'10',        vs:'10', idx:4,  dir:'above', basic:'Hit',   dev:'Double'},
+  {n:7, hand:'12',        vs:'3',  idx:2,  dir:'above', basic:'Hit',   dev:'Stand'},
+  {n:8, hand:'12',        vs:'2',  idx:3,  dir:'above', basic:'Hit',   dev:'Stand'},
+  {n:9, hand:'11',        vs:'A',  idx:1,  dir:'above', basic:'Hit',   dev:'Double'},
+  {n:10,hand:'9',         vs:'2',  idx:1,  dir:'above', basic:'Hit',   dev:'Double'},
+  {n:11,hand:'10',        vs:'A',  idx:4,  dir:'above', basic:'Hit',   dev:'Double'},
+  {n:12,hand:'9',         vs:'7',  idx:3,  dir:'above', basic:'Hit',   dev:'Double'},
+  {n:13,hand:'16',        vs:'9',  idx:5,  dir:'above', basic:'Hit',   dev:'Stand'},
+  {n:14,hand:'13',        vs:'2',  idx:-1, dir:'below', basic:'Stand', dev:'Hit'},
+  {n:15,hand:'12',        vs:'4',  idx:0,  dir:'below', basic:'Stand', dev:'Hit'},
+  {n:16,hand:'12',        vs:'5',  idx:-2, dir:'below', basic:'Stand', dev:'Hit'},
+  {n:17,hand:'12',        vs:'6',  idx:-1, dir:'below', basic:'Stand', dev:'Hit'},
+  {n:18,hand:'13',        vs:'3',  idx:-2, dir:'below', basic:'Stand', dev:'Hit'},
+];
+const FAB4=[
+  {hand:'14',vs:'10',idx:3,dir:'above',basic:'Hit',dev:'Surrender'},
+  {hand:'15',vs:'10',idx:0,dir:'above',basic:'Hit',dev:'Surrender'},
+  {hand:'15',vs:'9', idx:2,dir:'above',basic:'Hit',dev:'Surrender'},
+  {hand:'15',vs:'A', idx:1,dir:'above',basic:'Hit',dev:'Surrender'},
+];
+const sgn=n=>(n>=0?'+':'')+n;
+// the play dictated for a hand at a given true count
+function devPlay(d,tc){
+  const trig = d.dir==='above' ? (tc>=d.idx) : (tc<d.idx);
+  return trig ? d.dev : d.basic;
+}
+// plain-English rule, e.g. "Stand if TC ≥ 0" or "Hit if TC ≤ -1"
+function devRule(d){
+  return d.dir==='above'
+    ? `${d.dev} if TC ≥ ${sgn(d.idx)}`
+    : `${d.dev} if TC ≤ ${sgn(d.idx-1)}`;
+}
+// traffic light vs current tc: 'g' deviate now, 'y' within 1 of threshold, 'r' basic strategy
+function devLight(d,tc){
+  if(d.dir==='above'){
+    if(tc>=d.idx)return 'g';
+    if(tc>=d.idx-1)return 'y';
+    return 'r';
+  }else{
+    if(tc<d.idx)return 'g';      // tc <= idx-1
+    if(tc<d.idx+1)return 'y';    // tc == idx (one cold count away)
+    return 'r';
+  }
+}
+
+(function(){
+  const t=document.getElementById('i18table');
+  I18.forEach(d=>{
+    const cls=d.dir==='below'?'p-minus':(d.idx>0?'p-plus':'p-zero');
+    const r=t.insertRow();
+    r.innerHTML=`<td>${d.n}</td><td class="l">${d.hand}</td><td>${d.vs}</td>
+      <td><span class="pill ${cls}">${sgn(d.idx)}</span></td><td class="l">${devRule(d)} <span class="mut small">(basic: ${d.basic})</span></td>`;
+  });
+  const f=document.getElementById('fab4table');
+  FAB4.forEach(d=>{
+    const r=f.insertRow();
+    r.innerHTML=`<td class="l">${d.hand}</td><td>${d.vs}</td>
+      <td><span class="pill p-plus">${sgn(d.idx)}</span></td><td class="l">${devRule(d)}</td>`;
+  });
+})();
+
+/* ---- 🚦 Deviation Radar ---- */
+(function(){
+  const ALL=[...I18.map(d=>({...d,grp:'I18'})), ...FAB4.map(d=>({...d,grp:'Fab4'}))];
+  const slider=document.getElementById('radarTC');
+  const grid=document.getElementById('radarGrid');
+  const label=l=>({g:'Deviate now',y:'On the verge',r:'Basic strategy'}[l]);
+  function render(){
+    const tc=+slider.value;
+    document.getElementById('radarTClabel').textContent=sgn(tc);
+    let nG=0,nY=0;
+    // order: active first, then verge, then dormant — most actionable floats up
+    const rank={g:0,y:1,r:2};
+    const sorted=[...ALL].sort((a,b)=>rank[devLight(a,tc)]-rank[devLight(b,tc)]);
+    grid.innerHTML='';
+    sorted.forEach(d=>{
+      const l=devLight(d,tc); if(l==='g')nG++; if(l==='y')nY++;
+      const title=d.hand==='Insurance'?'Insurance (A up)':`${d.hand} vs ${d.vs}${d.grp==='Fab4'?' (surr)':''}`;
+      const flow=d.hand==='Insurance'?'No → Yes':`${d.basic} → ${d.dev}`;
+      const c=document.createElement('div');
+      c.className='rcard '+l;
+      c.innerHTML=`<div class="rh">${title}</div>
+        <div class="rp">${flow}</div>
+        <div class="rrule mut">${devRule(d)}</div>
+        <div class="rstatus">${l==='g'?'● ':l==='y'?'◐ ':'○ '}${label(l)}</div>`;
+      grid.appendChild(c);
+    });
+    document.getElementById('radarActive').textContent=nG;
+    document.getElementById('radarVerge').textContent=nY;
+    const cur=document.getElementById('radarPlay');
+    cur.textContent = nG===0 ? 'Pure basic strategy' : `${nG} play${nG>1?'s':''} now deviate`;
+    cur.style.color = nG>0?'var(--good)':'var(--mut)';
+  }
+  slider.addEventListener('input',render);
+  render();
+  window.__radarRender=render; // expose for verification
+})();
+
+/* deviation quiz */
+(function(){
+  let cur=null, right=0, total=0, answered=false;
+  function next(){
+    answered=false;
+    const d=I18[Math.floor(Math.random()*I18.length)];
+    // pick a TC straddling the threshold so the answer isn't always "deviate"
+    const delta=[-2,-1,0,1,2][Math.floor(Math.random()*5)];
+    const tc=d.idx+delta;
+    cur={d,tc,answer:devPlay(d,tc)};
+    document.getElementById('devTC').textContent=sgn(tc);
+    if(d.hand==='Insurance'){
+      document.getElementById('devHand').textContent='Dealer shows an Ace — insurance offered';
+      document.getElementById('devVs').textContent='Do you take insurance?';
+    }else{
+      document.getElementById('devHand').textContent='You have '+d.hand;
+      document.getElementById('devVs').textContent='Dealer shows '+d.vs;
+    }
+    const btns=document.getElementById('devBtns');
+    const opts = d.hand==='Insurance' ? ['Take insurance','Decline insurance'] : ['Hit','Stand','Double','Split'];
+    btns.innerHTML='';
+    opts.forEach(o=>{
+      const b=document.createElement('button');b.className='qbtn';b.textContent=o;
+      b.onclick=()=>choose(o,b);btns.appendChild(b);
+    });
+    document.getElementById('devFeedback').textContent='';
+    document.getElementById('devNext').style.display='none';
+  }
+  function choose(o,btn){
+    if(answered)return; answered=true; total++;
+    const fb=document.getElementById('devFeedback');
+    const correct=cur.answer, d=cur.d;
+    const why = `Index ${sgn(d.idx)}: ${devRule(d).toLowerCase()}, otherwise ${d.basic.toLowerCase()}.`;
+    if(o===correct){right++;btn.classList.add('correct');fb.className='feedback ok';fb.textContent=`✓ ${correct}. ${why}`;}
+    else{
+      btn.classList.add('wrong');
+      [...document.getElementById('devBtns').children].forEach(b=>{if(b.textContent===correct)b.classList.add('correct');});
+      fb.className='feedback err';fb.textContent=`✗ Correct play: ${correct}. ${why}`;
+    }
+    document.getElementById('devRight').textContent=right;
+    document.getElementById('devTotal').textContent=total;
+    document.getElementById('devNext').style.display='inline-block';
+  }
+  document.getElementById('devNext').onclick=next;
+  next();
+})();
+
+/* ================= ODDS ================= */
+(function(){
+  const slider=document.getElementById('edgeTC');
+  function upd(){
+    const tc=+slider.value;
+    const edge=(tc-1)*0.5;
+    document.getElementById('edgeTClabel').textContent=(tc>=0?'+':'')+tc;
+    document.getElementById('edgeVal').textContent=(edge>=0?'+':'')+edge.toFixed(1)+'%';
+    document.getElementById('edgeVal').style.color=edge>0?'var(--good)':edge<0?'var(--bad)':'var(--mut)';
+    document.getElementById('edgeWho').textContent=edge>0?'Player':edge<0?'House':'Even';
+    let bet;
+    if(tc<=1)bet='1 unit (min)';
+    else bet=Math.min(12,Math.round((tc-1)*2))+' units';
+    document.getElementById('edgeBet').textContent=bet;
+  }
+  slider.addEventListener('input',upd); upd();
+
+  document.getElementById('evCalc').onclick=()=>{
+    const edge=(+document.getElementById('evEdge').value)/100;
+    const bet=+document.getElementById('evBet').value;
+    const hands=+document.getElementById('evHands').value;
+    const hours=+document.getElementById('evHours').value;
+    const perHr=edge*bet*hands;
+    const totalEV=perHr*hours;
+    const totalHands=hands*hours;
+    const sd=1.15*bet*Math.sqrt(totalHands);
+    const f=n=>'$'+Math.round(n).toLocaleString();
+    document.getElementById('evHr').textContent=f(perHr);
+    document.getElementById('evTotal').textContent=f(totalEV);
+    document.getElementById('evSD').textContent='±'+f(sd);
+  };
+  document.getElementById('evCalc').click();
+})();
+
+/* ================= BASIC STRATEGY ENGINE (single source of truth) ================= */
+function cardVal(r){ if(r==='A')return 11; if(['10','J','Q','K'].includes(r))return 10; return +r; }
+// up: 2..11 (11=Ace). Returns 'Hit' | 'Stand' | 'Double' | 'Split'
+function basicStrategy(c1,c2,up){
+  const v1=cardVal(c1), v2=cardVal(c2);
+  // ---- pairs ----
+  if(v1===v2){
+    if(c1==='A'&&c2==='A')return 'Split';
+    if(v1===10)return 'Stand';
+    if(v1===9)return [2,3,4,5,6,8,9].includes(up)?'Split':'Stand';
+    if(v1===8)return 'Split';
+    if(v1===7)return up<=7?'Split':'Hit';
+    if(v1===6)return up<=6?'Split':'Hit';
+    if(v1===5)return up<=9?'Double':'Hit';            // play as hard 10
+    if(v1===4)return (up===5||up===6)?'Split':'Hit';
+    if(v1===3)return up<=7?'Split':'Hit';
+    if(v1===2)return up<=7?'Split':'Hit';
+  }
+  // ---- soft (one ace as 11) ----
+  if(c1==='A'||c2==='A'){
+    const other = c1==='A'?v2:v1;
+    const total = 11+other;
+    if(total>=19)return 'Stand';                       // A8, A9 (S17)
+    if(total===18)return [3,4,5,6].includes(up)?'Double':([2,7,8].includes(up)?'Stand':'Hit'); // A7
+    if(total===17)return [3,4,5,6].includes(up)?'Double':'Hit'; // A6
+    if(total===16||total===15)return [4,5,6].includes(up)?'Double':'Hit'; // A5,A4
+    if(total===14||total===13)return [5,6].includes(up)?'Double':'Hit';   // A3,A2
+  }
+  // ---- hard ----
+  const total=v1+v2;
+  if(total>=17)return 'Stand';
+  if(total>=13)return up<=6?'Stand':'Hit';
+  if(total===12)return [4,5,6].includes(up)?'Stand':'Hit';
+  if(total===11)return up<=10?'Double':'Hit';          // S17: hit vs A
+  if(total===10)return up<=9?'Double':'Hit';
+  if(total===9)return [3,4,5,6].includes(up)?'Double':'Hit';
+  return 'Hit';
+}
+
+/* ---- render charts from the same engine ---- */
+(function(){
+  const code={Hit:'H',Stand:'S',Double:'D',Split:'P'};
+  const colors={H:'rgba(226,98,90,.18)',S:'rgba(78,199,127,.18)',D:'rgba(90,162,224,.2)',P:'rgba(200,150,232,.22)'};
+  const fg={H:'var(--bad)',S:'var(--good)',D:'var(--blue)',P:'#c89ae8'};
+  const ups=[2,3,4,5,6,7,8,9,10,11];
+  const upLabel=u=>u===11?'A':u;
+  function header(label){
+    let h='<tr><th class="l">'+label+'</th>';
+    ups.forEach(u=>h+='<th>'+upLabel(u)+'</th>'); return h+'</tr>';
+  }
+  function cell(act){const c=code[act];return `<td style="background:${colors[c]};color:${fg[c]};font-weight:800">${c}</td>`;}
+  // hard 8..17 (use non-pair, non-ace two-card combos)
+  function hardCards(t){const b=Math.min(9,t-2);return [String(t-b),String(b)];}
+  let html=header('Hand');
+  for(let t=8;t<=17;t++){
+    const [a,b]=hardCards(t);
+    html+='<tr><td class="l"><strong>'+t+'</strong></td>';
+    ups.forEach(u=>html+=cell(basicStrategy(a,b,u)));
+    html+='</tr>';
+  }
+  html+='<tr><td class="l"><strong>18+</strong></td>'+ups.map(()=>cell('Stand')).join('')+'</tr>';
+  document.getElementById('bsHard').innerHTML=html;
+
+  // soft A2..A9
+  html=header('Hand');
+  for(let o=2;o<=9;o++){
+    html+='<tr><td class="l"><strong>A,'+o+'</strong></td>';
+    ups.forEach(u=>html+=cell(basicStrategy('A',String(o),u)));
+    html+='</tr>';
+  }
+  html+='<tr><td class="l"><strong>A,10</strong></td>'+ups.map(()=>cell('Stand')).join('')+'</tr>';
+  document.getElementById('bsSoft').innerHTML=html;
+
+  // pairs
+  const pairs=[['A','A'],['10','10'],['9','9'],['8','8'],['7','7'],['6','6'],['5','5'],['4','4'],['3','3'],['2','2']];
+  html=header('Pair');
+  pairs.forEach(([a,b])=>{
+    const lbl=a==='10'?'10,10':a+','+b;
+    html+='<tr><td class="l"><strong>'+lbl+'</strong></td>';
+    ups.forEach(u=>html+=cell(basicStrategy(a,b,u)));
+    html+='</tr>';
+  });
+  document.getElementById('bsPair').innerHTML=html;
+})();
+
+/* ---- basic strategy trainer ---- */
+(function(){
+  let cur=null,right=0,total=0,answered=false;
+  const ranks=['A','2','3','4','5','6','7','8','9','10','10','10','10']; // weighted ten-density like a real deck
+  function pick(){return ranks[Math.floor(Math.random()*ranks.length)];}
+  function next(){
+    answered=false;
+    // deal a 2-card player hand + dealer up
+    let c1=pick(),c2=pick();
+    // avoid blackjacks / 21 (no decision) and dealer blackjack-ish noise — reroll naturals
+    while(cardVal(c1)+cardVal(c2)===21){c2=pick();}
+    let up=pick(); const upv=cardVal(up);
+    cur={c1,c2,up:upv,answer:basicStrategy(c1,c2,upv)};
+    document.getElementById('bsDealer').innerHTML='<div class="row">'+cardHTML(up,SUITS[Math.floor(Math.random()*4)])+'</div>';
+    document.getElementById('bsPlayer').innerHTML='<div class="row">'+cardHTML(c1,SUITS[Math.floor(Math.random()*4)])+cardHTML(c2,SUITS[Math.floor(Math.random()*4)])+'</div>';
+    const soft=(c1==='A'||c2==='A')&&cardVal(c1)+cardVal(c2)<=21;
+    const pair=cardVal(c1)===cardVal(c2);
+    let desc;
+    if(pair)desc='Pair of '+(c1==='10'?'tens':c1+'s');
+    else if(soft)desc='Soft '+(cardVal(c1)+cardVal(c2))+' (A,'+(c1==='A'?c2:c1)+')';
+    else desc='Hard '+(cardVal(c1)+cardVal(c2));
+    document.getElementById('bsTotal').textContent=desc;
+    const btns=document.getElementById('bsBtns');btns.innerHTML='';
+    const opts=pair?['Hit','Stand','Double','Split']:['Hit','Stand','Double'];
+    opts.forEach(o=>{const b=document.createElement('button');b.className='qbtn';b.textContent=o;b.onclick=()=>choose(o,b);btns.appendChild(b);});
+    document.getElementById('bsFeedback').textContent='';
+    document.getElementById('bsNext').style.display='none';
+  }
+  function choose(o,btn){
+    if(answered)return;answered=true;total++;
+    const fb=document.getElementById('bsFeedback');
+    if(o===cur.answer){right++;btn.classList.add('correct');fb.className='feedback ok';fb.textContent='✓ '+cur.answer+' is correct.';}
+    else{btn.classList.add('wrong');
+      [...document.getElementById('bsBtns').children].forEach(b=>{if(b.textContent===cur.answer)b.classList.add('correct');});
+      fb.className='feedback err';fb.textContent='✗ Correct play is '+cur.answer+'.';}
+    document.getElementById('bsRight').textContent=right;
+    document.getElementById('bsTotalN').textContent=total;
+    document.getElementById('bsAcc').textContent=Math.round(right/total*100)+'%';
+    document.getElementById('bsNext').style.display='inline-block';
+  }
+  document.getElementById('bsNext').onclick=next;
+  next();
+})();
+
+/* ================= SIMULATION ================= */
+(function(){
+  // standard normal via Box-Muller
+  function randn(){let u=0,v=0;while(u===0)u=Math.random();while(v===0)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+  function edgeFromTC(tc){return Math.max(-0.02,Math.min(0.025,(tc-1)*0.005));} // fraction of bet
+  function betUnits(tc,maxU){ if(tc<1)return 1; return Math.max(1,Math.min(maxU,Math.round((tc-1)*maxU/4))); }
+
+  function params(){
+    return {
+      bank:+document.getElementById('simBank').value,
+      unit:+document.getElementById('simUnit').value,
+      spread:+document.getElementById('simSpread').value,
+      rounds:Math.min(20000,+document.getElementById('simRounds').value),
+      decks:+document.getElementById('simDecks').value,
+      pen:+document.getElementById('simPen').value/100,
+      wong:document.getElementById('simWong').checked
+    };
+  }
+  // one session -> {curve:[...], end, peak, trough, wagered, betsum, betcount, ruined}
+  function session(p,track){
+    let bank=p.bank, rc=0, idx=0;
+    const totalCards=p.decks*52;
+    const cut=Math.floor(totalCards*p.pen);
+    let shoe=newShoe(p.decks);
+    let peak=bank,trough=bank,wagered=0,betsum=0,betcount=0,ruined=false;
+    const curve=track?[bank]:null;
+    for(let r=0;r<p.rounds;r++){
+      if(idx>=cut){shoe=newShoe(p.decks);rc=0;idx=0;}
+      const decksLeft=Math.max(0.5,(totalCards-idx)/52);
+      const tc=trunc(rc/decksLeft);
+      // place bet
+      let bet=0;
+      if(!(p.wong&&tc<1)){bet=betUnits(tc,p.spread)*p.unit;}
+      if(bet>bank)bet=bank; // can't bet more than you have
+      if(bet>0){
+        const result=bet*(edgeFromTC(tc)+1.15*randn());
+        bank+=result; wagered+=bet; betsum+=bet; betcount++;
+      }
+      // burn ~4.3 cards/round, updating count
+      const burn=4+Math.floor(Math.random()*2);
+      for(let b=0;b<burn&&idx<totalCards;b++){rc+=hiLo(shoe[idx++]);}
+      if(bank<peak)trough=Math.min(trough,bank); else peak=Math.max(peak,bank);
+      peak=Math.max(peak,bank);trough=Math.min(trough,bank);
+      if(track)curve.push(bank);
+      if(bank<=0){ruined=true;break;}
+    }
+    return {curve,end:Math.max(0,bank),peak,trough,wagered,avgBet:betcount?betsum/betcount:0,ruined};
+  }
+  function newShoe(decks){
+    const arr=[];for(let d=0;d<decks;d++)for(const r of RANKS)for(let s=0;s<4;s++)arr.push(r);
+    for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}
+    return arr;
+  }
+  const money=n=>'$'+Math.round(n).toLocaleString();
+
+  /* ---- single session + curve ---- */
+  function drawCurve(s,p){
+    const cv=document.getElementById('simCanvas'),ctx=cv.getContext('2d');
+    const W=cv.width,H=cv.height,pad=44;
+    ctx.clearRect(0,0,W,H);
+    const data=s.curve;const n=data.length;
+    const lo=Math.min(0,...data),hi=Math.max(...data);
+    const xs=i=>pad+(W-pad-12)*i/(n-1);
+    const ys=v=>H-pad-(H-pad-12)*(v-lo)/((hi-lo)||1);
+    // grid + axes
+    ctx.strokeStyle='#21342b';ctx.lineWidth=1;ctx.fillStyle='#9fb3a8';ctx.font='11px sans-serif';
+    for(let g=0;g<=4;g++){const v=lo+(hi-lo)*g/4;const y=ys(v);ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(W-12,y);ctx.stroke();ctx.fillText(money(v),4,y+3);}
+    // starting bankroll line
+    ctx.strokeStyle='#3a5446';ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pad,ys(p.bank));ctx.lineTo(W-12,ys(p.bank));ctx.stroke();ctx.setLineDash([]);
+    // equity line
+    ctx.strokeStyle=s.end>=p.bank?'#4ec77f':'#e2625a';ctx.lineWidth=2;ctx.beginPath();
+    data.forEach((v,i)=>{i?ctx.lineTo(xs(i),ys(v)):ctx.moveTo(xs(i),ys(v));});ctx.stroke();
+    ctx.fillStyle='#9fb3a8';ctx.fillText('rounds →',W-70,H-6);
+  }
+  document.getElementById('simRun').onclick=()=>{
+    const p=params();const s=session(p,true);
+    document.getElementById('simOut').style.display='block';
+    drawCurve(s,p);
+    const profit=s.end-p.bank;
+    document.getElementById('simEnd').textContent=money(s.end)+(s.ruined?' 💀':'');
+    const pe=document.getElementById('simProfit');pe.textContent=(profit>=0?'+':'')+money(profit);pe.style.color=profit>=0?'var(--good)':'var(--bad)';
+    document.getElementById('simPeak').textContent=money(s.peak)+' / '+money(s.trough);
+    document.getElementById('simWag').textContent=money(s.wagered);
+    document.getElementById('simAvg').textContent=money(s.avgBet);
+  };
+  /* ---- 1000 sessions ---- */
+  document.getElementById('simRun1k').onclick=()=>{
+    const p=params();const N=1000;const ends=[];let ruin=0,win=0;
+    for(let i=0;i<N;i++){const s=session(p,false);ends.push(s.end);if(s.ruined||s.end<=0)ruin++;if(s.end>p.bank)win++;}
+    ends.sort((a,b)=>a-b);
+    const median=ends[Math.floor(N/2)];
+    const mean=ends.reduce((a,b)=>a+b,0)/N;
+    document.getElementById('simOut1k').style.display='block';
+    document.getElementById('simRuin').innerHTML='<span style="color:'+(ruin/N>0.05?'var(--bad)':'var(--good)')+'">'+(ruin/N*100).toFixed(1)+'%</span>';
+    document.getElementById('simWin').textContent=(win/N*100).toFixed(1)+'%';
+    document.getElementById('simMed').textContent=money(median);
+    document.getElementById('simMean').textContent=money(mean);
+    document.getElementById('simBW').textContent=money(ends[N-1])+' / '+money(ends[0]);
+    // histogram
+    const cv=document.getElementById('simHist'),ctx=cv.getContext('2d');
+    const W=cv.width,H=cv.height,pad=44,bins=40;
+    ctx.clearRect(0,0,W,H);
+    const lo=ends[0],hi=ends[N-1],span=(hi-lo)||1;
+    const hist=new Array(bins).fill(0);
+    ends.forEach(v=>{let b=Math.floor((v-lo)/span*bins);if(b>=bins)b=bins-1;hist[b]++;});
+    const maxH=Math.max(...hist);
+    const bw=(W-pad-12)/bins;
+    for(let i=0;i<bins;i++){
+      const x=pad+i*bw;const h=(H-pad-20)*hist[i]/maxH;
+      const binVal=lo+span*(i+0.5)/bins;
+      ctx.fillStyle=binVal>=p.bank?'rgba(78,199,127,.7)':'rgba(226,98,90,.7)';
+      ctx.fillRect(x,H-20-h,bw-1,h);
+    }
+    // start line
+    const sx=pad+(p.bank-lo)/span*(W-pad-12);
+    ctx.strokeStyle='#e8c468';ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(sx,8);ctx.lineTo(sx,H-20);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#e8c468';ctx.font='11px sans-serif';ctx.fillText('start',sx-12,H-6);
+    ctx.fillStyle='#9fb3a8';ctx.fillText(money(lo),pad,H-6);ctx.fillText(money(hi),W-70,H-6);
+  };
+})();
+
+/* ================= PLAY + EV ================= */
+(function(){
+  const $=id=>document.getElementById(id);
+  const money=n=>(n<0?'-$':'$')+Math.abs(Math.round(n)).toLocaleString();
+  const signMoney=n=>(n>=0?'+':'-')+'$'+Math.abs(Math.round(n)).toLocaleString();
+  const valOf=r=>r==='A'?11:(['10','J','Q','K'].includes(r)?10:+r);
+  function handValue(cards){
+    let t=0,aces=0;
+    for(const r of cards){ if(r==='A'){aces++;t+=11;} else t+=valOf(r); }
+    while(t>21&&aces){t-=10;aces--;}
+    return {total:t,soft:aces>0&&t<=21,bust:t>21};
+  }
+  const isPairCards=c=>c.length===2&&valOf(c[0])===valOf(c[1]);
+
+  /* ---- EV engine (infinite-deck approximation using CURRENT shoe density) ---- */
+  function makeEV(comp){
+    let total=0; for(let v=2;v<=11;v++) total+=comp[v];
+    const p=[]; for(let v=2;v<=11;v++) p[v]=total>0?comp[v]/total:0;
+    const addCard=(t,soft,v)=>{
+      if(v===11){ if(t+11<=21){t+=11;soft=true;} else t+=1; }
+      else t+=v;
+      if(soft&&t>21){t-=10;soft=false;}
+      return [t,soft];
+    };
+    const dCache={};
+    function dealerDist(t,soft){
+      const key=t+'|'+soft;
+      if(dCache[key])return dCache[key];
+      let out;
+      if(t>21) out={bust:1};
+      else if(t>=17) out={[t]:1};                 // S17: stand on all 17
+      else{ out={17:0,18:0,19:0,20:0,21:0,bust:0};
+        for(let v=2;v<=11;v++){ if(!p[v])continue;
+          const [nt,ns]=addCard(t,soft,v); const sub=dealerDist(nt,ns);
+          for(const k in sub) out[k]=(out[k]||0)+p[v]*sub[k];
+        }
+      }
+      dCache[key]=out; return out;
+    }
+    function dealerStart(up){                       // up: 2..11, conditions out dealer blackjack
+      const peek = up===11?10:(up===10?11:null);
+      const norm = peek!==null ? (1-p[peek]) : 1;
+      const out={17:0,18:0,19:0,20:0,21:0,bust:0};
+      const [t0,s0]= up===11?[11,true]:[up,false];
+      for(let v=2;v<=11;v++){ if(v===peek||!p[v])continue;
+        const pr=p[v]/(norm||1); const [nt,ns]=addCard(t0,s0,v); const sub=dealerDist(nt,ns);
+        for(const k in sub) out[k]+=pr*sub[k];
+      }
+      return out;
+    }
+    const evStand=(t,D)=>{
+      let ev=D.bust||0;
+      for(let d=17;d<=21;d++){ const pr=D[d]||0; if(t>d)ev+=pr; else if(t<d)ev-=pr; }
+      return ev;
+    };
+    const hCache={};
+    function evHit(t,soft,D){                        // hit once, then play optimally
+      const key=t+'|'+soft; if(key in hCache)return hCache[key];
+      let ev=0;
+      for(let v=2;v<=11;v++){ if(!p[v])continue;
+        const [nt,ns]=addCard(t,soft,v);
+        ev += p[v]*(nt>21? -1 : Math.max(evStand(nt,D), evHit(nt,ns,D)));
+      }
+      hCache[key]=ev; return ev;
+    }
+    function evDouble(t,soft,D){                     // one card, double stake, stand
+      let ev=0;
+      for(let v=2;v<=11;v++){ if(!p[v])continue;
+        const [nt,ns]=addCard(t,soft,v);
+        ev += p[v]*(nt>21? -2 : 2*evStand(nt,D));
+      }
+      return ev;
+    }
+    function evStartHand(c,D,aceOne){                // fresh hand holding one card c, DAS
+      const [t0,s0]= c===11?[11,true]:[c,false];
+      let ev=0;
+      for(let v=2;v<=11;v++){ if(!p[v])continue;
+        const [nt,ns]=addCard(t0,s0,v);
+        if(aceOne){ ev += p[v]*(nt>21?-1:evStand(nt,D)); }
+        else{ ev += p[v]*(nt>21? -1 : Math.max(evStand(nt,D),evHit(nt,ns,D),evDouble(nt,ns,D))); }
+      }
+      return ev;
+    }
+    return {p,total,dealerStart,evStand,evHit,evDouble,evStartHand};
+  }
+  // EV of every legal action at a decision node, all in units of the base bet
+  function actionEVs(cards,up,comp,opts){
+    const ev=makeEV(comp); const D=ev.dealerStart(up);
+    const {total,soft}=handValue(cards);
+    const out={Stand:ev.evStand(total,D), Hit:ev.evHit(total,soft,D)};
+    if(opts.canDouble) out.Double=ev.evDouble(total,soft,D);
+    if(opts.canSurrender) out.Surrender=-0.5;
+    if(opts.canSplit){ const c=valOf(cards[0]); out.Split=2*ev.evStartHand(c,D,c===11); }
+    return out;
+  }
+
+  /* ---- session + round state ---- */
+  let S=null, R=null, shoe=[], pos=0, cut=0, comp=[], rc=0, decks=6;
+  function freshComp(){ const c=[]; for(let v=2;v<=11;v++)c[v]=0;
+    c[11]=4*decks; c[10]=16*decks; for(let v=2;v<=9;v++)c[v]=4*decks; return c; }
+  function buildShoe(){
+    decks=+$('pDecks').value; shoe=[];
+    for(let d=0;d<decks;d++)for(const r of RANKS)for(let s=0;s<4;s++)shoe.push(r);
+    for(let i=shoe.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shoe[i],shoe[j]]=[shoe[j],shoe[i]];}
+    pos=0; cut=Math.floor(shoe.length*(+$('pPen').value/100)); comp=freshComp(); rc=0;
+  }
+  const suit=()=>SUITS[Math.floor(Math.random()*4)];
+  function dealVisible(){ const r=shoe[pos++]; comp[valOf(r)]--; rc+=hiLo(r); return r; }
+  function dealHidden(){ return shoe[pos++]; }        // hole: not counted / not removed from EV pool until shown
+  function countHole(r){ comp[valOf(r)]--; rc+=hiLo(r); }
+  function decksLeft(){ return Math.max(0.25,(shoe.length-pos)/52); }
+
+  function newSession(){
+    buildShoe();
+    S={bank:+$('pBank').value, start:+$('pBank').value, expected:0, evLost:0, hands:0, decisions:0, correct:0, hist:[]};
+    R=null;
+    $('pTableBox').style.display='block'; $('pDashBox').style.display='block';
+    $('pDealer').innerHTML=''; $('pPlayer').innerHTML='';
+    $('pDealerVal').innerHTML='&nbsp;'; $('pPlayerVal').innerHTML='&nbsp;';
+    $('pActionRow').style.display='none'; $('pBetRow').style.display='flex';
+    $('pMessage').textContent=''; $('pAdvice').textContent='';
+    updateReadouts(); updateDash();
+  }
+  function updateReadouts(){
+    $('pBankReadout').textContent='Bankroll: '+money(S.bank);
+    if($('pShowCount').checked){
+      const tc=trunc(rc/decksLeft());
+      $('pCountReadout').textContent=`RC ${rc>=0?'+':''}${rc} · ${decksLeft().toFixed(1)} decks · TC ${tc>=0?'+':''}${tc}`;
+    } else $('pCountReadout').innerHTML='&nbsp;';
+  }
+
+  /* ---- rendering ---- */
+  function renderCards(el,cards,hideSecond){
+    el.innerHTML='<div class="row" style="gap:8px">'+cards.map((r,i)=>
+      (hideSecond&&i===1)?'<div class="pcard back"></div>':cardHTML(r,suit())).join('')+'</div>';
+  }
+  function renderPlayerHands(){
+    const el=$('pPlayer');
+    el.innerHTML=R.hands.map((h,i)=>{
+      const {total}=handValue(h.cards);
+      const active=(i===R.hi&&!R.over);
+      const tag=R.hands.length>1?`<div class="mut small">Hand ${i+1}${h.done?' ✓':''} · ${total}${h.bust?' BUST':''}</div>`:'';
+      return `<div style="display:inline-block;margin:0 8px;padding:6px;border-radius:12px;${active?'outline:2px solid var(--gold)':''}">
+        ${tag}<div class="row" style="gap:8px">${h.cards.map(r=>cardHTML(r,suit())).join('')}</div></div>`;
+    }).join('');
+  }
+
+  /* ---- start a round ---- */
+  function deal(){
+    const bet=+$('pBet').value;
+    if(!(bet>0)){ $('pMessage').className='feedback err'; $('pMessage').textContent='Enter a bet greater than 0.'; return; }
+    if(bet>S.bank){ $('pMessage').className='feedback err'; $('pMessage').textContent='Bet exceeds bankroll.'; return; }
+    if(pos>=cut){ buildShoe(); $('pMessage').className='feedback'; }
+    // deal
+    const p1=dealVisible(), up=dealVisible(), p2=dealVisible(), hole=dealHidden();
+    R={ bet, hands:[{cards:[p1,p2],bet,wager:bet,done:false,doubled:false,splitAce:false,surrendered:false,firstAction:true}],
+        hi:0, up, upVal:valOf(up), hole, over:false, roundExp:0, roundReg:0, hasSplit:false };
+    $('pBetRow').style.display='none';
+    // pre-round EV (perfect play), conditioned on dealer BJ chance
+    const ev=makeEV(comp); const total=comp.reduce((a,b)=>a+(b||0),0);
+    const pBJ = R.upVal===11 ? (comp[10]/total) : (R.upVal===10 ? (comp[11]/total) : 0);
+    R.pBJ=pBJ;
+    const playerBJ = handValue([p1,p2]).total===21;
+    const dealerBJ = (R.upVal===11&&valOf(hole)===10)||(R.upVal===10&&valOf(hole)===11);
+    renderCards($('pDealer'),[up,hole],true);
+    $('pDealerVal').textContent='shows '+(R.upVal===11?'A':R.upVal);
+    renderPlayerHands();
+    $('pPlayerVal').textContent=describe([p1,p2]);
+    updateReadouts();
+
+    if(playerBJ||dealerBJ){
+      // naturals resolve immediately, no decisions
+      countHole(hole); R.over=true;
+      renderCards($('pDealer'),[up,hole],false);
+      let res, msg;
+      if(playerBJ&&dealerBJ){ res=0; msg='Both blackjack — push.'; }
+      else if(playerBJ){ res=1.5*bet; msg='Blackjack! Paid 3:2.'; }
+      else{ res=-bet; msg='Dealer blackjack. You lose.'; }
+      // expected under perfect play for this forced spot
+      R.roundExp = playerBJ ? (1.5*bet*(1-pBJ)) : bet*( pBJ*(-1) + (1-pBJ)*bestPreEV(ev,[p1,p2],R.upVal,bet)/bet );
+      finishRound(res,msg);
+      return;
+    }
+    // normal play — record pre-round expected (perfect)
+    R.roundExp = bet*( pBJ*(-1) + (1-pBJ)*bestPreEV(ev,[p1,p2],R.upVal,bet)/bet );
+    showActions();
+  }
+  // best achievable EV (units of base bet) for the opening hand, ignoring the already-counted BJ branch
+  function bestPreEV(ev,cards,up,bet){
+    const evs=actionEVs(cards,up,comp,{canDouble:true,canSurrender:true,canSplit:isPairCards(cards)});
+    return Math.max(...Object.values(evs))*bet;
+  }
+  function describe(cards){
+    const {total,soft}=handValue(cards);
+    if(isPairCards(cards)&&cards.length===2)return 'Pair of '+(valOf(cards[0])===10?'tens':cards[0]+'s')+' ('+total+')';
+    return (soft?'Soft ':'')+total;
+  }
+
+  /* ---- actions ---- */
+  function legalOpts(h){
+    return {
+      canDouble: h.cards.length===2 && !h.splitAce,
+      canSurrender: h.cards.length===2 && h.firstAction && R.hands.length===1 && !R.hasSplit,
+      canSplit: isPairCards(h.cards) && R.hands.length===1 && !R.hasSplit
+    };
+  }
+  function showActions(){
+    const h=R.hands[R.hi]; const o=legalOpts(h);
+    $('pActionRow').style.display='flex';
+    [...$('pActionRow').children].forEach(b=>{
+      const a=b.dataset.act; let show=true;
+      if(a==='Double')show=o.canDouble; else if(a==='Surrender')show=o.canSurrender; else if(a==='Split')show=o.canSplit;
+      b.style.display=show?'inline-block':'none'; b.classList.remove('correct','wrong');
+    });
+    renderPlayerHands();
+    $('pPlayerVal').textContent=describe(h.cards);
+    $('pAdvice').textContent='';
+  }
+  function gradeAndApply(action){
+    const h=R.hands[R.hi]; const o=legalOpts(h);
+    const evs=actionEVs(h.cards,R.upVal,comp,o);
+    if(!(action in evs))return;                       // illegal, ignore
+    const bestEV=Math.max(...Object.values(evs));
+    const bestAct=Object.keys(evs).find(k=>evs[k]===bestEV);
+    const evDiff=bestEV-evs[action];                 // in units of the base bet
+    // treat decisions within ~0.8% of a bet of optimal as correct — covers genuine
+    // ties and infinite-deck approximation noise so textbook plays are never dinged
+    const optimal = evDiff < 0.008;
+    const reg = optimal?0:evDiff*R.bet;
+    S.decisions++; R.roundReg+=reg;
+    if(optimal)S.correct++;
+    $('pAdvice').innerHTML = optimal
+      ? `<span class="ok">✓ ${action} — best play${$('pShowCount').checked?' (count-adjusted)':''}.</span>`
+      : `<span class="err">△ ${action} costs ≈${money(reg)} EV — best was <strong>${bestAct}</strong>.</span>`;
+    applyAction(action);
+  }
+  function applyAction(action){
+    const h=R.hands[R.hi];
+    h.firstAction=false;
+    if(action==='Stand'){ h.done=true; advance(); }
+    else if(action==='Surrender'){ h.surrendered=true; h.done=true; advance(); }
+    else if(action==='Hit'){
+      h.cards.push(dealVisible()); updateReadouts();
+      if(handValue(h.cards).bust){ h.bust=true; h.done=true; advance(); }
+      else { renderPlayerHands(); $('pPlayerVal').textContent=describe(h.cards); showActions(); }
+    }
+    else if(action==='Double'){
+      h.cards.push(dealVisible()); h.wager=2*h.bet; h.doubled=true; h.done=true;
+      if(handValue(h.cards).bust)h.bust=true;
+      updateReadouts(); advance();
+    }
+    else if(action==='Split'){
+      R.hasSplit=true;
+      const [a,b]=h.cards; const ace=valOf(a)===11;
+      const h1={cards:[a,dealVisible()],bet:R.bet,wager:R.bet,done:false,doubled:false,splitAce:ace,surrendered:false,firstAction:true};
+      const h2={cards:[b,dealVisible()],bet:R.bet,wager:R.bet,done:false,doubled:false,splitAce:ace,surrendered:false,firstAction:true};
+      if(ace){ h1.done=true; h2.done=true; }
+      R.hands=[h1,h2]; R.hi=0; updateReadouts();
+      if(ace){ advance(); } else { showActions(); }
+    }
+  }
+  function advance(){
+    while(R.hi<R.hands.length && R.hands[R.hi].done) R.hi++;
+    if(R.hi>=R.hands.length){ showdown(); }
+    else showActions();
+  }
+
+  /* ---- showdown ---- */
+  function showdown(){
+    R.over=true; $('pActionRow').style.display='none';
+    countHole(R.hole);
+    let dealer=[R.up,R.hole];
+    const anyLive=R.hands.some(h=>!h.bust&&!h.surrendered);
+    if(anyLive){ while(handValue(dealer).total<17) dealer.push(dealVisible()); }
+    renderCards($('pDealer'),dealer,false);
+    const dv=handValue(dealer);
+    $('pDealerVal').textContent=(dv.bust?'BUST ('+dv.total+')':dv.total);
+    updateReadouts();
+    let res=0;
+    R.hands.forEach(h=>{
+      if(h.surrendered){ res-=0.5*h.bet; return; }
+      if(h.bust){ res-=h.wager; return; }
+      const pt=handValue(h.cards).total;
+      if(dv.bust) res+=h.wager;
+      else if(pt>dv.total) res+=h.wager;
+      else if(pt<dv.total) res-=h.wager;
+    });
+    let msg = res>0?`You win ${money(res)}.`:res<0?`You lose ${money(-res)}.`:'Push.';
+    finishRound(res,msg);
+  }
+  function finishRound(res,msg){
+    S.bank+=res; S.hands++;
+    S.expected+=R.roundExp; S.evLost+=R.roundReg;
+    S.hist.push({actual:S.bank-S.start, exp:S.expected});
+    $('pMessage').className='feedback '+(res>0?'ok':res<0?'err':'');
+    $('pMessage').textContent=msg;
+    renderPlayerHands();
+    $('pBetRow').style.display='flex';
+    if(+$('pBet').value>S.bank)$('pBet').value=Math.max(0,Math.floor(S.bank));
+    updateReadouts(); updateDash();
+    if(S.bank<=0){ $('pMessage').textContent+=' — Bankroll busted. Start a new session.'; $('pBetRow').style.display='none'; }
+  }
+
+  /* ---- dashboard ---- */
+  function updateDash(){
+    const net=S.bank-S.start;
+    const luck=net-(S.expected-S.evLost);
+    $('pDBank').textContent=money(S.bank);
+    setColored('pDNet',net); setColored('pDExp',S.expected);
+    $('pDLost').textContent=money(-S.evLost); $('pDLost').style.color=S.evLost>0.5?'var(--bad)':'var(--mut)';
+    setColored('pDLuck',luck);
+    $('pDDec').textContent=S.decisions?`${S.correct}/${S.decisions} (${Math.round(S.correct/S.decisions*100)}%)`:'—';
+    $('pVerdict').innerHTML=verdict(net,luck,S.evLost);
+    drawChart();
+  }
+  function setColored(id,v){ const e=$(id); e.textContent=signMoney(v); e.style.color=v>0?'var(--good)':v<0?'var(--bad)':'var(--mut)'; }
+  function verdict(net,luck,lost){
+    if(S.hands<1)return 'Play some hands to see the breakdown.';
+    const playedWell = lost < 0.5 || (S.decisions && lost/S.decisions < 1);
+    const lucky = luck>0;
+    if(playedWell&&lucky)   return '🟢 <strong>Playing well, running good.</strong> Your edge and variance are both in your favor right now — enjoy it, but the EV line is the honest expectation.';
+    if(playedWell&&!lucky)  return '🔵 <strong>Playing well, running bad.</strong> Your decisions are sound — the deficit is variance (≈'+money(luck)+' of bad luck), not mistakes. This is what a downswing feels like even when you do everything right.';
+    if(!playedWell&&lucky)  return '🟡 <strong>Winning in spite of yourself.</strong> You\'re up, but you\'ve leaked ≈'+money(lost)+' of EV to misplays — variance (+'+money(luck)+') is bailing you out. Over time, luck regresses and mistakes don\'t.';
+    return '🔴 <strong>Misplays and bad luck.</strong> You\'ve given up ≈'+money(lost)+' of EV to suboptimal decisions and variance is against you too. Tighten the play first — that part you control.';
+  }
+  function drawChart(){
+    const cv=$('pCanvas'),ctx=cv.getContext('2d'); const W=cv.width,H=cv.height,pad=48;
+    ctx.clearRect(0,0,W,H);
+    if(S.hist.length<1)return;
+    const xs=S.hist.map((_,i)=>i);
+    const allV=S.hist.flatMap(h=>[h.actual,h.exp]).concat([0]);
+    const lo=Math.min(...allV),hi=Math.max(...allV);
+    const n=S.hist.length;
+    const X=i=>pad+(W-pad-14)*(n===1?0.5:i/(n-1));
+    const Y=v=>H-pad-(H-pad-14)*(v-lo)/((hi-lo)||1);
+    ctx.strokeStyle='#21342b';ctx.fillStyle='#9fb3a8';ctx.font='11px sans-serif';ctx.lineWidth=1;
+    for(let g=0;g<=4;g++){const v=lo+(hi-lo)*g/4;const y=Y(v);ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(W-14,y);ctx.stroke();ctx.fillText(signMoney(v),4,y+3);}
+    // zero line
+    if(lo<0&&hi>0){ctx.strokeStyle='#3a5446';ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(pad,Y(0));ctx.lineTo(W-14,Y(0));ctx.stroke();ctx.setLineDash([]);}
+    const line=(key,color,dash)=>{
+      ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(dash||[]);ctx.beginPath();
+      S.hist.forEach((h,i)=>{const x=X(i),y=Y(h[key]);i?ctx.lineTo(x,y):ctx.moveTo(x,y); if(n===1){ctx.arc(x,y,2.5,0,7);}});
+      ctx.stroke();ctx.setLineDash([]);
+    };
+    line('exp','#e8c468',[5,4]);
+    line('actual', (S.bank-S.start)>=0?'#4ec77f':'#e2625a');
+    ctx.fillStyle='#9fb3a8';ctx.fillText('hands →',W-64,H-6);
+  }
+
+  /* ---- wiring ---- */
+  $('pNew').onclick=newSession;
+  $('pDeal').onclick=deal;
+  $('pShowCount').onchange=()=>{ if(S)updateReadouts(); };
+  $('pActionRow').addEventListener('click',e=>{ const b=e.target.closest('[data-act]'); if(b&&b.style.display!=='none')gradeAndApply(b.dataset.act); });
+  document.querySelectorAll('#pBetRow [data-chip]').forEach(b=>b.onclick=()=>{
+    const cur=+$('pBet').value||0; $('pBet').value=Math.max(0,cur+(+b.dataset.chip));
+  });
+  // expose for verification
+  window.__play={get S(){return S;}, get R(){return R;}, deal, gradeAndApply, actionEVs, handValue, newSession, legalOpts, get comp(){return comp;}};
+})();
+
+/* ================= SYSTEMS ================= */
+(function(){
+  const sys=[
+    {name:'Hi-Lo',level:1,bal:'Balanced',bc:.97,pe:.51,ic:.76,note:'The standard. Best ease-vs-power tradeoff.'},
+    {name:'KO (Knock-Out)',level:1,bal:'Unbalanced',bc:.98,pe:.55,ic:.78,note:'No true-count division — running count only. Great for beginners.'},
+    {name:'Red 7',level:1,bal:'Unbalanced',bc:.98,pe:.54,ic:.78,note:'Hi-Lo + red 7s count +1. Unbalanced, no division.'},
+    {name:'Hi-Opt I',level:1,bal:'Balanced',bc:.88,pe:.61,ic:.85,note:'Better playing efficiency; recommends an ace side count.'},
+    {name:'Hi-Opt II',level:2,bal:'Balanced',bc:.91,pe:.67,ic:.91,note:'Strong all-rounder; harder, ace side count.'},
+    {name:'Omega II',level:2,bal:'Balanced',bc:.92,pe:.67,ic:.85,note:'Popular advanced Level-2 system.'},
+    {name:'Zen Count',level:2,bal:'Balanced',bc:.96,pe:.63,ic:.85,note:'Counts aces, so no separate side count needed.'},
+  ];
+  let h='<tr><th class="l">System</th><th>Level</th><th>Type</th><th>BC</th><th>PE</th><th>IC</th><th class="l">Notes</th></tr>';
+  sys.forEach(s=>{
+    h+=`<tr><td class="l"><strong>${s.name}</strong></td><td>${s.level}</td><td>${s.bal}</td>
+      <td>${s.bc.toFixed(2)}</td><td>${s.pe.toFixed(2)}</td><td>${s.ic.toFixed(2)}</td><td class="l small">${s.note}</td></tr>`;
+  });
+  document.getElementById('sysTable').innerHTML=h;
+
+  // tag grid: rows = ranks, cols = systems
+  const tags={
+    'Hi-Lo':   {2:1,3:1,4:1,5:1,6:1,7:0,8:0,9:0,T:-1,A:-1},
+    'KO':      {2:1,3:1,4:1,5:1,6:1,7:1,8:0,9:0,T:-1,A:-1},
+    'Red 7':   {2:1,3:1,4:1,5:1,6:1,7:'½',8:0,9:0,T:-1,A:-1},
+    'Hi-Opt I':{2:0,3:1,4:1,5:1,6:1,7:0,8:0,9:0,T:-1,A:0},
+    'Hi-Opt II':{2:1,3:1,4:2,5:2,6:1,7:1,8:0,9:0,T:-2,A:0},
+    'Omega II':{2:1,3:1,4:2,5:2,6:2,7:1,8:0,9:-1,T:-2,A:0},
+    'Zen':     {2:1,3:1,4:2,5:2,6:2,7:1,8:0,9:0,T:-2,A:-1},
+  };
+  const cols=Object.keys(tags);
+  const rows=['2','3','4','5','6','7','8','9','T','A'];
+  function tagCell(v){
+    if(v===0||v==='0')return '<td class="p-zero" style="opacity:.6">0</td>';
+    if(v==='½')return '<td style="background:rgba(232,177,78,.18);color:var(--warn);font-weight:700">red +1</td>';
+    const pos=v>0;const cls=pos?'p-plus':'p-minus';
+    return `<td><span class="pill ${cls}">${pos?'+':''}${v}</span></td>`;
+  }
+  let t='<tr><th class="l">Card</th>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>';
+  rows.forEach(r=>{
+    const label=r==='T'?'10/J/Q/K':r;
+    t+='<tr><td class="l"><strong>'+label+'</strong></td>'+cols.map(c=>tagCell(tags[c][r])).join('')+'</tr>';
+  });
+  document.getElementById('tagTable').innerHTML=t;
+})();
+</script>
+</body>
+</html>
